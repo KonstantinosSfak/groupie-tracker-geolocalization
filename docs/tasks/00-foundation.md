@@ -1,0 +1,80 @@
+# Task 00 — Shared Foundation
+
+## Owner and reviewers
+
+- Owner: Spiros
+- Required reviewers: Kostis and Aris
+
+## Objective
+
+Create the stable contracts and presentation shell from which the three feature
+branches can work independently. This task must not pre-implement the feature
+work assigned to Kostis or Aris.
+
+## Deliverables
+
+- Required project directories.
+- API client configuration contract: base URL, HTTP client, contexts, and
+  timeout ownership.
+- Provisional transport and application type boundaries based on inspected API
+  responses.
+- Catalogue behavior contract used by web handlers and their test fakes.
+- Route, query-parameter, validation, and status-code contracts from the PRD.
+- Shared deterministic data in `testdata/`.
+- `base.html` containing only the common document shell.
+- `home.html` containing the hero, search, filter dialog, feedback, card grid,
+  and empty state.
+- Stable field names, element identifiers, and browser hooks needed by the
+  search and filter scripts.
+- Common CSS and agreed feature-specific stylesheet locations.
+- A template-loader contract in which every normal page receives its own
+  base-plus-page set, demonstrated by the base-plus-home set.
+- Minimal server and test baseline that compile before feature work begins.
+
+The current `web/templates/index.html` is a prototype. The foundation must
+migrate its useful markup into `base.html` and `home.html`; `index.html` must not
+remain a second competing home-page contract.
+
+## Template contract
+
+- `base.html` owns metadata, common styles, header, navigation, the content
+  position, and footer.
+- `home.html` owns all home-specific content.
+- Page templates with the same block names are never parsed into one global
+  template set.
+- The common page-data contract stays small, initially requiring only values
+  genuinely shared by normal pages.
+- `internal-error.html` remains independent of `base.html`.
+- Templates are parsed during startup and handlers render into a buffer.
+
+## Required tests and checks
+
+- Missing or invalid required templates cause a startup error.
+- The base-plus-home set resolves to the intended page content.
+- A test or reviewable contract establishes that later page definitions will
+  be parsed into separate sets rather than one global set.
+- Dynamic fixture strings are escaped by `html/template`.
+- The minimal home response is controlled and successful.
+- `gofmt -l .`, `go test ./...`, and `go vet ./...` pass.
+
+## Review gate
+
+Kostis and Aris must confirm that:
+
+- Their page data can fit the agreed template contract.
+- Aris has all required search/filter hooks in `home.html`.
+- Kostis can create the artist and client-error pages without changing the
+  base.
+- Shared fixture data covers catalogue, detail, search, filter, and failure
+  cases.
+
+After approval, `base.html`, `home.html`, route names, field names, and shared
+types are frozen. Later changes require team review.
+
+## Done when
+
+- The repository starts from the root with the minimal server.
+- The foundation tests pass without the live API.
+- Both reviewers approve the contracts.
+- Each developer can begin their API and feature work without editing another
+  developer's owned files.
