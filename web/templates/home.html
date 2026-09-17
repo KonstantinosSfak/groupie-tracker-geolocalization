@@ -1,0 +1,123 @@
+{{define "content"}}
+<section class="banner">
+    <div class="wrap">
+        <h1>Every band. Every stage.<br><em>Every date.</em></h1>
+        <div class="stats" id="stats" aria-label="Catalogue statistics">
+            {{range .Stats}}
+            <div class="stat"><strong>{{.Value}}</strong><span>{{.Label}}</span></div>
+            {{end}}
+        </div>
+    </div>
+</section>
+
+<section class="filterbar" aria-label="Search and filters">
+    <div class="wrap">
+        <form class="searchwrap" id="search-form" action="/search" method="get" role="search">
+            <div class="searchfield">
+                <label class="sr-only" for="q">Search artists, members, places, or dates</label>
+                <input id="q" name="q" type="search" value="{{.Query}}" maxlength="100"
+                    autocomplete="off" role="combobox" aria-autocomplete="list"
+                    aria-expanded="false" aria-controls="suggest"
+                    placeholder="Artist, member, city, year…">
+                <button class="clearbtn" id="clear" type="button" hidden>Clear</button>
+                <button class="searchbtn" type="submit">Search</button>
+            </div>
+            <div class="suggest" id="suggest" role="listbox" hidden></div>
+        </form>
+        <button class="fbtn" id="openfilters" type="button" aria-haspopup="dialog"
+            aria-controls="scrim">Filters</button>
+        <div class="chips" id="chips" aria-label="Active filters">
+            {{range .ActiveFilters}}<span class="chip">{{.}}</span>{{end}}
+        </div>
+        <a class="clearall" id="clearall" href="/" {{if not .HasActiveCriteria}}hidden{{end}}>Clear all</a>
+        <span class="count" id="count" role="status">{{.ResultCount}} artists</span>
+    </div>
+</section>
+
+<section class="results wrap" aria-label="Artists">
+    <div class="grid" id="grid">
+        {{range .Artists}}
+        <a class="artist-card" href="/artists/{{.ID}}" aria-label="View {{.Name}} details">
+            <img src="{{.ImageURL}}" alt="Image of {{.Name}}" loading="lazy">
+            <div class="card-body">
+                <h2>{{.Name}}</h2>
+                <p>Formed {{.CreationYear}} · {{.MemberCount}} members</p>
+                <p>First album: {{.FirstAlbum}}</p>
+            </div>
+        </a>
+        {{else}}
+        <div class="empty-state">
+            <h2>No artists found</h2>
+            <p>Try a different search or clear the filters.</p>
+            <a href="/">Show all artists</a>
+        </div>
+        {{end}}
+    </div>
+</section>
+
+<div class="scrim" id="scrim" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ftitle">
+        <header>
+            <h2 id="ftitle">Filters</h2>
+            <button class="xbtn" id="closefilters" type="button" aria-label="Close filters">✕</button>
+        </header>
+        <div class="body">
+            <div class="fgroup">
+                <h3>Year the band formed</h3>
+                <div class="vals"><span id="formed-lo">{{if .Filters.CreationMin}}{{.Filters.CreationMin}}{{else}}Any{{end}}</span><span id="formed-hi">{{if .Filters.CreationMax}}{{.Filters.CreationMax}}{{else}}Any{{end}}</span></div>
+                <div class="range">
+                    <div class="track" aria-hidden="true"><div class="fill" id="formed-fill"></div></div>
+                    <label for="formed-min">From</label>
+                    <input type="number" id="formed-min" name="creationMin" form="search-form"
+                        min="1000" max="9999" value="{{.Filters.CreationMin}}" placeholder="Any">
+                    <label for="formed-max">Until</label>
+                    <input type="number" id="formed-max" name="creationMax" form="search-form"
+                        min="1000" max="9999" value="{{.Filters.CreationMax}}" placeholder="Any">
+                </div>
+            </div>
+
+            <div class="fgroup">
+                <h3>Year of the first album</h3>
+                <div class="vals"><span id="album-lo">{{if .Filters.AlbumMin}}{{.Filters.AlbumMin}}{{else}}Any{{end}}</span><span id="album-hi">{{if .Filters.AlbumMax}}{{.Filters.AlbumMax}}{{else}}Any{{end}}</span></div>
+                <div class="range">
+                    <div class="track" aria-hidden="true"><div class="fill" id="album-fill"></div></div>
+                    <label for="album-min">From</label>
+                    <input type="number" id="album-min" name="albumMin" form="search-form"
+                        min="1000" max="9999" value="{{.Filters.AlbumMin}}" placeholder="Any">
+                    <label for="album-max">Until</label>
+                    <input type="number" id="album-max" name="albumMax" form="search-form"
+                        min="1000" max="9999" value="{{.Filters.AlbumMax}}" placeholder="Any">
+                </div>
+            </div>
+
+            <div class="fgroup">
+                <h3>Members in the band</h3>
+                <div class="boxes" id="memberboxes">
+                    {{range .MemberOptions}}
+                    <label class="checkbox-option"><input type="checkbox" name="members" value="{{.Value}}"
+                        form="search-form" {{if .Selected}}checked{{end}}> {{.Label}}</label>
+                    {{end}}
+                </div>
+            </div>
+
+            <div class="fgroup">
+                <h3>Cities they played</h3>
+                <label class="sr-only" for="locsearch">Find a location filter</label>
+                <input class="locsearch" id="locsearch" type="search" placeholder="Filter cities…">
+                <div class="loclist" id="loclist">
+                    {{range .LocationOptions}}
+                    <label class="checkbox-option"><input type="checkbox" name="location" value="{{.Value}}"
+                        form="search-form" {{if .Selected}}checked{{end}}> {{.Label}}</label>
+                    {{end}}
+                </div>
+            </div>
+        </div>
+        <footer>
+            <a class="clearall" id="clearinside" href="/">Clear all</a>
+            <button class="apply" id="applyfilters" type="submit" form="search-form">
+                Show results <span id="applycount" hidden></span>
+            </button>
+        </footer>
+    </div>
+</div>
+{{end}}

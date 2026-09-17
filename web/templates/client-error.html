@@ -1,0 +1,8 @@
+{{define "content"}}
+<section class="error-page wrap" aria-labelledby="error-heading">
+    <p class="error-code">{{.Status}}</p>
+    <h1 id="error-heading">{{.Heading}}</h1>
+    <p>{{.Message}}</p>
+    <a class="error-action" href="/">Back to all artists</a>
+</section>
+{{end}}

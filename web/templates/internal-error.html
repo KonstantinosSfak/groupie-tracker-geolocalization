@@ -1,0 +1,24 @@
+{{define "internal-error"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#1F2329">
+    <title>Something went wrong · Groupie Tracker</title>
+    <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
+    <link rel="stylesheet" href="/static/css/common.css">
+    <link rel="stylesheet" href="/static/css/error.css">
+</head>
+<body>
+    <header class="topbar"><div class="wrap"><a class="error-brand" href="/">groupie<span>●</span>tracker</a></div></header>
+    <main id="main-content">
+        <section class="error-page wrap" aria-labelledby="error-heading">
+            <p class="error-code">500</p>
+            <h1 id="error-heading">Something went wrong</h1>
+            <p>We couldn't show this page right now. Please try again later.</p>
+            <a class="error-action" href="/">Back to all artists</a>
+        </section>
+    </main>
+    <footer class="site-footer"><div class="wrap">Groupie Tracker</div></footer>
+</body>
+</html>{{end}}

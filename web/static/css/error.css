@@ -1,0 +1,8 @@
+.error-page { padding-block: clamp(4rem, 12vh, 8rem); }
+.error-code { margin: 0; color: var(--accent); font-family: "Bricolage Grotesque", Archivo, system-ui, sans-serif; font-size: 3.5rem; font-weight: 800; line-height: 1; }
+.error-page h1 { margin: 0.4rem 0 0.8rem; font-family: "Bricolage Grotesque", Archivo, system-ui, sans-serif; font-size: clamp(2rem, 5vw, 3rem); }
+.error-page p:not(.error-code) { max-width: 38rem; color: var(--muted); }
+.error-action { display: inline-block; margin-top: 1rem; padding: 0.7rem 1rem; color: #1f2329; background: var(--accent); border-radius: 999px; font-weight: 700; text-decoration: none; }
+.error-action:hover { background: #edaaff; }
+.error-brand { font-family: "Bricolage Grotesque", Archivo, system-ui, sans-serif; font-weight: 800; font-size: 1.2rem; text-decoration: none; }
+.error-brand span { padding-inline: 0.15rem; color: var(--accent); }

@@ -1,0 +1,53 @@
+{{define "content"}}
+<section class="artist-hero">
+    <div class="wrap">
+        <a class="back-link" href="/">← All bands</a>
+        <div class="artist-overview">
+            <img class="artist-image" src="{{.Artist.ImageURL}}" alt="Image of {{.Artist.Name}}">
+            <div class="artist-heading">
+                <h1>{{.Artist.Name}}</h1>
+                <dl class="artist-facts">
+                    <div><dt>Formed</dt><dd>{{.Artist.CreationYear}}</dd></div>
+                    <div><dt>First album</dt><dd>{{.Artist.FirstAlbum}}</dd></div>
+                    <div><dt>Members</dt><dd>{{len .Artist.Members}}</dd></div>
+                    <div><dt>Shows</dt><dd>{{.ShowCount}}</dd></div>
+                </dl>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="artist-content wrap">
+    <section class="member-section" aria-labelledby="members-heading">
+        <h2 id="members-heading">Who's in the band</h2>
+        {{if .Artist.Members}}
+        <ul class="member-list">
+            {{range .Artist.Members}}<li>{{.}}</li>{{end}}
+        </ul>
+        {{else}}
+        <p>Member information is not available.</p>
+        {{end}}
+    </section>
+
+    <section class="concert-section" aria-labelledby="concerts-heading">
+        <h2 id="concerts-heading">Every stop</h2>
+        {{if .Artist.Concerts}}
+        <ol class="concert-list">
+            {{range .Artist.Concerts}}
+            <li class="concert-card">
+                <h3>{{.Location}}</h3>
+                <ul class="concert-dates">
+                    {{range .Dates}}<li>{{.}}</li>{{end}}
+                </ul>
+            </li>
+            {{end}}
+        </ol>
+        {{else}}
+        <div class="empty-state">
+            <h3>No concert dates available</h3>
+            <p>We don't have location and date information for this artist.</p>
+        </div>
+        {{end}}
+    </section>
+</div>
+{{end}}

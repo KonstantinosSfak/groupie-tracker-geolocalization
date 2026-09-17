@@ -26,14 +26,16 @@ work assigned to Kostis or Aris.
   and empty state.
 - Stable field names, element identifiers, and browser hooks needed by the
   search and filter scripts.
+- A reviewed presentation-data contract for the normal and error templates.
 - Common CSS and agreed feature-specific stylesheet locations.
 - A template-loader contract in which every normal page receives its own
   base-plus-page set, demonstrated by the base-plus-home set.
 - Minimal server and test baseline that compile before feature work begins.
 
-The current `web/templates/index.html` is a prototype. The foundation must
-migrate its useful markup into `base.html` and `home.html`; `index.html` must not
-remain a second competing home-page contract.
+The current `web/templates/home.html` contains prototype full-page markup
+renamed from `index.html`. The foundation must split its useful markup between
+`base.html` and `home.html`; the rename alone does not implement the template
+contract.
 
 ## Template contract
 
