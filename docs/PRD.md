@@ -4,8 +4,8 @@
 
 Groupie Tracker is a server-rendered web application for browsing artists and
 their concert information. It consumes the Groupie Trackers API, combines the
-four API resources into an in-memory catalogue, and presents the result through
-a responsive and accessible interface.
+artists and relation resources into an in-memory catalogue, and presents the
+result through a responsive and accessible interface.
 
 The project includes the main Groupie Tracker requirements, visualizations,
 search, search suggestions, and filters. Geolocalization is outside the first
@@ -45,7 +45,7 @@ The development team must demonstrate:
 - The backend must be written in Go.
 - Only Go standard-library packages may be imported.
 - HTML must be rendered with `html/template`.
-- The application must use all four Groupie Trackers API resources.
+- The application must use the `/artists` and `/relation` collection resources.
 - Browser input and upstream API responses are untrusted.
 - Normal or invalid use must not crash the server.
 - There is no database or persistent application state.
@@ -56,7 +56,7 @@ The development team must demonstrate:
 
 ### 4.1 Required in the first implementation
 
-- Concurrent startup loading of artists, locations, dates, and relations.
+- Concurrent startup loading of artists and relations.
 - A complete immutable in-memory snapshot.
 - Artist catalogue.
 - Artist detail view.
@@ -98,13 +98,14 @@ Base URL:
 Required collection resources:
 
 - `/artists`
-- `/locations`
-- `/dates`
 - `/relation`
 
-Each resource is requested once during startup. The four requests run
-concurrently under one startup lifecycle. The server starts only after every
-request has succeeded and a complete snapshot has been validated and built.
+The `/locations` and `/dates` resources were inspected during API
+investigation but are not requested by the application. The relation resource
+already associates concert locations with their dates. Each required collection
+is requested once during startup. The two requests run concurrently under one
+startup lifecycle. The server starts only after both requests have succeeded
+and a complete snapshot has been validated and built.
 
 ### 5.1 API boundary responsibilities
 
@@ -124,22 +125,55 @@ A successful network exchange is not sufficient. Transport success,
 successful HTTP status, readable body, valid JSON, and usable content are
 separate checks.
 
-### 5.2 Deferred API investigation
+### 5.2 API investigation and remaining policy
 
-The exact transport structs and consistency rules must be derived from fresh
-responses during the foundation/API milestone. The team must document:
+Inspection found that artists and relations share artist IDs. Artist records
+also contain per-artist URLs for locations, dates, and relations; production
+joining uses collection record IDs rather than array positions or per-artist
+requests. Inspected location and date records appeared to agree with relation
+records despite different ordering. This does not establish a guarantee for
+every record.
 
-- The common identifiers connecting all four resources.
-- Required and optional fields.
-- Duplicate-ID behavior.
-- Missing and orphaned-resource behavior.
-- Date-format irregularities.
+The validated snapshot requires matching artist and relation ID sets. Each
+artist has one relation record, and each relation belongs to one artist.
+Application concert data is derived from that relation's `datesLocations`
+mapping of locations to date lists.
+
+Every artist must have a usable ID, name, image, members, creation date, and
+first-album date. Missing or invalid values in these fields invalidate the
+startup snapshot. Concerts are the only artist-page information that may be
+empty; the relation record itself is still required.
+
+The API's `creationDate` is a year, not a full date. The `firstAlbum` value
+must be nonempty and use `DD-MM-YYYY` formatting. Image reachability is not
+checked during startup; a browser load failure displays a local placeholder
+image styled for the site.
+
+In the inspected dataset, relation IDs 1 through 52 all have at least one
+`datesLocations` entry. The dataset does not establish how the API represents
+an artist with no concerts: an empty object, `null`, or an absent field are
+all unobserved. The application does not require one of these representations
+for the no-concert case.
+
+Each location-to-dates entry is valid only when the location contains at least
+one non-whitespace character, its date list contains at least one value, and
+every date is a valid calendar date in `DD-MM-YYYY` format. Invalid entries
+invalidate the startup snapshot.
+
+The exact transport structs and remaining validation rules must be derived
+from the two required collection responses. The team must document:
+
+- The common IDs connecting artists and relations.
+- Duplicate IDs in either required collection invalidate the startup snapshot,
+  even when duplicate records appear identical.
+- A missing relation for an artist invalidates the startup snapshot.
+- A relation without a matching artist invalidates the startup snapshot.
 - Location normalization rules.
-- Which resource is authoritative when duplicated representations disagree.
-- Whether an empty relationship is valid for an otherwise valid artist.
+- An existing relation with no concert mappings is valid; the artist remains
+  visible. This is application behavior, not an observed API guarantee.
 
 No implementation should assume array positions establish relationships.
-Production joining must follow relationships demonstrated by the API data.
+The relation resource supplies each concert location and its associated dates.
 
 ## 6. Application Architecture
 
@@ -254,8 +288,8 @@ There is no general `internal/model` package.
 
 ### 6.4 Catalogue contract
 
-The web layer defines the behavior it consumes. The catalogue contract must
-support:
+The web layer defines small handler-specific interfaces for the catalogue
+behavior it consumes. Together they must support:
 
 - Returning all artist summaries.
 - Looking up one artist detail by positive ID.
@@ -263,7 +297,7 @@ support:
 - Returning categorized suggestions with a limit.
 - Returning the available filter options.
 
-The real immutable snapshot satisfies this contract. Handler tests use small
+The real immutable snapshot satisfies these interfaces. Handler tests use small
 fakes, allowing HTTP behavior to be tested without API requests. In-memory
 catalogue operations do not require a request context because they perform no
 blocking external work.
@@ -278,10 +312,10 @@ Startup follows this order:
 1. Read and validate stable configuration.
 2. Parse all required templates.
 3. Construct the outbound HTTP client.
-4. Start the four API collection operations concurrently.
+4. Start the artists and relation collection operations concurrently.
 5. Cancel remaining work when the startup lifecycle cannot succeed.
 6. Wait for all operations and reject partial results.
-7. Validate and combine the four resource sets.
+7. Validate and combine the two resource sets.
 8. Construct one immutable snapshot.
 9. Construct handlers and register routes.
 10. Start the HTTP listener.
@@ -290,6 +324,10 @@ The invariant is:
 
 > The HTTP listener never starts unless templates are valid and a complete
 > initial snapshot has been constructed successfully.
+
+The Phase 0 development preview serves a deterministic fixture catalogue
+before the production API loader exists. The production startup invariant
+applies when the loader replaces that preview in Phase 2.
 
 After publication, the snapshot is read-only. `net/http` serves requests
 concurrently, but the initial release has no background refresh, cache writes,
@@ -325,9 +363,15 @@ Content order:
 6. Artist-card grid or no-results state.
 7. Footer.
 
+The hero statistics describe the current matching artists. They show total
+concert dates as shows, distinct concert locations as locations, distinct
+countries, and the number of matching artists as bands. Search and filtering
+update these statistics with the result set.
+
 Each artist card includes an image with useful alternative text, artist name,
-creation year, first-album date, and a keyboard-accessible link to its detail
-page.
+creation year, member count, and a keyboard-accessible link to its detail page.
+First-album data remains available for search and filtering but is not shown
+on catalogue cards.
 
 ### 9.1 Search and filter state
 
@@ -364,10 +408,15 @@ is 100 Unicode characters.
 Filters are required in the first implementation.
 
 - Creation and first-album ranges have optional inclusive boundaries.
+- Year sliders use bounds derived from the full initial catalogue. Untouched
+  full-range handles are omitted from the query string by the browser script;
+  active bounds remain named when their page state is rendered.
 - Multiple member counts combine with OR.
 - Multiple locations combine with OR.
 - Different filter categories combine with AND.
 - Text search combines with all filters using AND.
+- Location filters display human-readable place and country labels but submit
+  the original relation location key (for example, `los_angeles-usa`).
 - Unknown options and invalid ranges produce `400 Bad Request`.
 - Duplicate single-value parameters produce `400 Bad Request`.
 - Repeated values are accepted only for documented multi-select parameters.
@@ -434,8 +483,15 @@ and shows:
 - Creation year.
 - First-album date.
 - Concert dates grouped by location.
-- A clear empty state when no concert relationship is available and such a
-  record is considered valid by the API policy.
+- Human-readable concert cards: show the place and country as separate visual
+  parts, and format each concert date for display (for example, `los_angeles-usa`
+  appears as `Los Angeles` and `USA`, with `20-08-2019` shown as
+  `Aug 20, 2019`).
+- Order concert-location cards by the earliest concert date at each location.
+- Show multiple dates within a concert-location card in chronological order.
+- Calculate the artist's show count as the total number of concert date entries
+  across all locations, not the number of location cards.
+- A clear empty state when the artist's relation contains no concerts.
 
 The handler validates the path ID, looks up prepared application data, prepares
 page data, and renders. It does not perform outbound HTTP or join raw API
@@ -521,8 +577,8 @@ Static routing exposes only `web/static`. Browser-controlled paths cannot be
 used to access files outside that directory.
 
 Artist images are not proxied or downloaded. Browsers load validated API image
-URLs directly, so images may become unavailable independently of the immutable
-artist data.
+URLs directly. If an image cannot be loaded, the page displays a local
+site-styled placeholder.
 
 ## 13. Accessibility and Responsive Design
 
@@ -548,7 +604,7 @@ Initial configuration:
 | Setting | Value | Reason |
 |---|---:|---|
 | Outbound HTTP client timeout | 10 seconds | Bound each API operation |
-| Overall startup-load timeout | 15 seconds | Bound the four-operation startup |
+| Overall startup-load timeout | 15 seconds | Bound the two-operation startup |
 | `ReadHeaderTimeout` | 5 seconds | Limit slow header delivery |
 | `ReadTimeout` | 10 seconds | Bound complete request reading |
 | `WriteTimeout` | 15 seconds | Bound response writing |
@@ -583,7 +639,7 @@ cancellation, and endpoint-specific invalid data.
 
 ### 15.2 Concurrent loader tests
 
-Verify that all four operations start, cancellation reaches outstanding work,
+Verify that both operations start, cancellation reaches outstanding work,
 partial results are rejected, and only a complete result is published. Prove
 concurrent start with synchronization signals rather than timing sleeps.
 
@@ -652,24 +708,24 @@ The foundation establishes:
 - Common CSS.
 - A minimal compiling server and green test baseline.
 
-Kostis and Aris review the contracts before they are frozen and feature
-branches begin.
+Spiros confirmed Kostis and Aris's approval on 2026-09-19. The Phase 0 shared
+contracts are frozen for feature work; later shared changes require team review.
 
 ### 16.2 Phase 1 — Parallel API work
 
-| Developer | API ownership |
+| Developer | Phase 1 ownership |
 |---|---|
-| Spiros | `/artists` and the four-operation concurrent coordinator |
-| Kostis | `/dates` and `/relation` |
-| Aris | `/locations` |
+| Spiros | `/artists` and the two-operation concurrent coordinator |
+| Kostis | `/relation` |
+| Aris | Discovery logic using the joined catalogue |
 
-Each resource operation lives in a separate source file and has independent
+Each required resource operation lives in a separate source file and has independent
 `httptest.Server` coverage. Spiros may test the coordinator against a fake API
 operation contract before all concrete operations are merged.
 
 ### 16.3 Phase 2 — Startup integration
 
-Spiros integrates the four API operations, completes snapshot construction,
+Spiros integrates the two API operations, completes snapshot construction,
 wires dependencies and routes, verifies cancellation and failure behavior, and
 runs the race detector. This creates the baseline for vertical feature work.
 
@@ -692,7 +748,7 @@ Owns:
 
 Owns:
 
-- Dates and relations API operations.
+- Relation API operation.
 - Artist lookup and concert transformation.
 - `GET /artists/{id}`.
 - Artist page data and `artist.html`.
@@ -705,7 +761,7 @@ Owns:
 
 Owns:
 
-- Locations API operation.
+- Location-based search and filter behavior using relation data.
 - Search, filter, and suggestion logic.
 - Filter-option generation.
 - `GET /search`.
@@ -745,8 +801,8 @@ Completion conditions:
 
 Completion conditions:
 
-- All four resources have deterministic client tests.
-- The four startup operations run concurrently.
+- Both required resources have deterministic client tests.
+- The two startup operations run concurrently.
 - API data is validated and combined into one immutable snapshot.
 - Failed or partial loading prevents server startup.
 - Cancellation and race checks pass.
@@ -787,7 +843,8 @@ The first release is accepted when:
 - Only Go standard-library packages are used by the backend.
 - `go run ./cmd/groupie-tracker` starts the application from the repository
   root when the API and required files are valid.
-- All four API resources are requested concurrently during startup.
+- The artists and relation collection resources are requested concurrently
+  during startup.
 - Partial, malformed, failed, or timed-out startup data cannot become the
   active snapshot.
 - Every artist is available through the catalogue.

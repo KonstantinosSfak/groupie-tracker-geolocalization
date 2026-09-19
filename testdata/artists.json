@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "image": "https://example.com/images/aurora-atlas.jpg",
+    "name": "Aurora Atlas",
+    "members": ["Mira Vale", "Theo North", "June Reed"],
+    "creationDate": 1970,
+    "firstAlbum": "14-12-1973",
+    "locations": "https://example.com/api/locations/1",
+    "concertDates": "https://example.com/api/dates/1",
+    "relations": "https://example.com/api/relation/1"
+  },
+  {
+    "id": 2,
+    "image": "https://example.com/images/neon-harbor.jpg",
+    "name": "Neon Harbor",
+    "members": ["Ari Sol"],
+    "creationDate": 1994,
+    "firstAlbum": "25-03-1996",
+    "locations": "https://example.com/api/locations/2",
+    "concertDates": "https://example.com/api/dates/2",
+    "relations": "https://example.com/api/relation/2"
+  },
+  {
+    "id": 3,
+    "image": "https://example.com/images/quiet-current.jpg",
+    "name": "Quiet Current",
+    "members": ["Lena Moss", "Omar Finch", "Eva Shore", "Samir West"],
+    "creationDate": 2008,
+    "firstAlbum": "02-06-2010",
+    "locations": "https://example.com/api/locations/3",
+    "concertDates": "https://example.com/api/dates/3",
+    "relations": "https://example.com/api/relation/3"
+  }
+]

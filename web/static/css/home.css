@@ -65,7 +65,8 @@
 .range { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.5rem; }
 .range .track { display: none; }
 .range label { color: var(--muted); font-size: 0.8rem; }
-.range input, .locsearch { min-width: 0; width: 100%; padding: 0.55rem; color: var(--text); background: #20242a; border: 1px solid var(--line); border-radius: 0.45rem; }
+.range input[type="range"] { min-width: 0; width: 100%; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.locsearch { min-width: 0; width: 100%; padding: 0.55rem; color: var(--text); background: #20242a; border: 1px solid var(--line); border-radius: 0.45rem; }
 .boxes, .loclist { display: flex; flex-wrap: wrap; gap: 0.55rem; }
 .checkbox-option { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.35rem 0.65rem; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
 .checkbox-option:has(input:checked) { border-color: var(--accent); color: var(--accent); }

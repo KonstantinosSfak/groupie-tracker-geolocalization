@@ -3,7 +3,8 @@
     <div class="wrap">
         <a class="back-link" href="/">← All bands</a>
         <div class="artist-overview">
-            <img class="artist-image" src="{{.Artist.ImageURL}}" alt="Image of {{.Artist.Name}}">
+            <img class="artist-image" src="{{.Artist.ImageURL}}" alt="Image of {{.Artist.Name}}"
+                data-fallback-src="/static/images/artist-placeholder.svg">
             <div class="artist-heading">
                 <h1>{{.Artist.Name}}</h1>
                 <dl class="artist-facts">

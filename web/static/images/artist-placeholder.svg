@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 480" role="img" aria-labelledby="title">
+  <title id="title">Artist image unavailable</title>
+  <rect width="480" height="480" fill="#292e37"/>
+  <circle cx="240" cy="240" r="145" fill="#343a45"/>
+  <path d="M176 149h100l32 32v150H176z" fill="none" stroke="#c88ae6" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M276 149v38h32" fill="none" stroke="#c88ae6" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M202 274l24-25 23 22 18-16 20 19" fill="none" stroke="#c88ae6" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="215" cy="216" r="10" fill="#c88ae6"/>
+</svg>

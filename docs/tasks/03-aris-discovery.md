@@ -8,18 +8,15 @@
 
 ## Objective
 
-Own the complete discovery experience: location API work, server-side search
+Own the complete discovery experience: location data from relations, server-side search
 and filters, JSON suggestions, and accessible browser interaction.
 
-## API responsibility
+## Location-data responsibility
 
-- Implement the `/locations` collection operation.
-- Build the contextual request and own status, body, decoding, and validation
-  behavior.
-- Inspect and document distinct location values and normalization needs.
+- Derive location filter options and search values from the joined relation
+  data.
+- Document distinct location values and normalization needs.
 - Recommend the exact location-filter grouping after measuring the real data.
-- Test the operation with `httptest.Server`.
-- Provide the reviewed operation to Spiros's startup coordinator.
 
 ## Server-rendered discovery flow
 
@@ -63,7 +60,7 @@ Own `GET /api/search/suggestions` and its browser behavior.
 
 ## Required tests and checks
 
-- Locations endpoint success and documented failure categories.
+- Location-option generation and normalization from relation fixtures.
 - Table-driven search coverage for all five categories and normalization.
 - Inclusive ranges and every filter category.
 - OR within repeated filters and AND across categories.
@@ -77,7 +74,6 @@ Own `GET /api/search/suggestions` and its browser behavior.
 
 ## Integration points
 
-- Supply the locations operation to Spiros.
 - Consume the stable snapshot/query contract and foundation page-data contract.
 - Provide reviewed search and suggestion handler entry points for Spiros to
   register.
@@ -85,9 +81,8 @@ Own `GET /api/search/suggestions` and its browser behavior.
 
 ## Done when
 
-- Location loading is tested without the live API.
+- Location options are tested without the live API.
 - Search and all required filters work independently and together.
 - Suggestions satisfy their JSON, ordering, accessibility, and failure
   contracts.
 - Spiros can register the handlers without changing their public contract.
-

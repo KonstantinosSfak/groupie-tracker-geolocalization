@@ -3,7 +3,7 @@
 ## Depends on
 
 - Task 00 contracts are approved.
-- Kostis and Aris provide their API operations before final production startup
+- Kostis provides the relation API operation before final production startup
   wiring; coordinator tests may use a fake until then.
 
 ## Objective
@@ -23,9 +23,8 @@ that creates the application's immutable data snapshot.
 
 ## Concurrency responsibility
 
-- Coordinate the artists, locations, dates, and relations operations during
-  startup.
-- Start all four independently and collect one typed outcome from each.
+- Coordinate the artists and relation operations during startup.
+- Start both independently and collect one typed outcome from each.
 - Propagate startup cancellation and avoid blocked or leaked goroutines.
 - Reject partial results.
 - Publish no snapshot until all required data is successfully validated.
@@ -56,7 +55,7 @@ options, accessible card links, and a controlled empty state.
 ## Required tests
 
 - Artists endpoint success and each documented failure category.
-- All four startup operations begin without relying on timing sleeps.
+- Both startup operations begin without relying on timing sleeps.
 - One failed operation cancels or safely drains remaining work.
 - Partial data cannot be published.
 - Returned snapshot data cannot mutate stored state.
@@ -69,16 +68,14 @@ options, accessible card links, and a controlled empty state.
 
 ## Integration points
 
-- Consume the dates/relations operations supplied by Kostis.
-- Consume the locations operation supplied by Aris.
+- Consume the relation operation supplied by Kostis.
 - Register reviewed handler entry points in the central route file.
 - Do not change the frozen base or home template without team review.
 
 ## Done when
 
-- A complete valid four-resource load produces one immutable snapshot.
+- A complete valid two-resource load produces one immutable snapshot.
 - The listener cannot start with failed or partial data.
 - `GET /` renders the catalogue through base plus home.
 - Startup, handler, shutdown, and race tests pass.
 - Kostis and Aris can explain the coordinator during review.
-

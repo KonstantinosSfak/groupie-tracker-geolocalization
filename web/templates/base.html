@@ -1,43 +1,45 @@
 {{define "base"}}<!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#1F2329">
-    <meta name="description" content="Discover artists and the places they have performed.">
-    <title>{{if .Title}}{{.Title}} · {{end}}Groupie Tracker</title>
-    <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/css/common.css">
-    <link rel="stylesheet" href="/static/css/home.css">
-    <link rel="stylesheet" href="/static/css/artist.css">
-    <link rel="stylesheet" href="/static/css/error.css">
-</head>
-<body>
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <header class="topbar">
-        <div class="wrap">
-            <a class="mark" href="/" aria-label="Groupie Tracker home">
-                <svg viewBox="0 0 168 26" role="img" aria-hidden="true" focusable="false">
-                    <text x="0" y="19" font-family="'Bricolage Grotesque','Archivo',system-ui,sans-serif"
-                        font-size="20" font-weight="800" letter-spacing="-.8" fill="#F1F2F5">groupie</text>
-                    <g transform="translate(84,13)">
-                        <path class="pin" d="M0 -8.8 C-4.7 -8.8 -8 -5.4 -8 -.7 C-8 4.7 0 12.7 0 12.7 C0 12.7 8 4.7 8 -.7 C8 -5.4 4.7 -8.8 0 -8.8 Z" fill="#E07BFF"/>
-                        <circle cx="0" cy="-.7" r="2.9" fill="#1F2329"/>
-                    </g>
-                    <text x="100" y="19" font-family="'Bricolage Grotesque','Archivo',system-ui,sans-serif"
-                        font-size="20" font-weight="800" letter-spacing="-.8" fill="#F1F2F5">tracker</text>
-                </svg>
-            </a>
-        </div>
-    </header>
-    <main id="main-content">
-        {{template "content" .}}
-    </main>
-    <footer class="site-footer">
-        <div class="wrap">Data from the Groupie Trackers API</div>
-    </footer>
-</body>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{{if .Title}}{{.Title}} · {{end}}Groupie Tracker</title>
+        <link rel="icon" type="image/svg+xml" href="/static/images/favicon.svg">
+        <meta name="theme-color" content="#1F2329">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+        <meta name="description" content="Find your favourite band!">
+        <meta name="author" content="ArisSpirosKostis">
+        <link rel="stylesheet" href="/static/css/common.css">
+        <link rel="stylesheet" href="/static/css/home.css">
+        <link rel="stylesheet" href="/static/css/artist.css">
+        <link rel="stylesheet" href="/static/css/error.css">
+        <script src="/static/js/image-fallback.js" defer></script>
+    </head>
+    <body>
+        <a class="skip-link" href="#main-content">Skip to content</a>
+        <header class="topbar">
+            <div class="wrap">
+                <a class="mark" href="/" aria-label="Groupie tracker - home">
+                    <svg viewBox="0 0 168 26" role="img" aria-hidden="true" focusable="false">
+                        <text x="0" y="19" font-family="'Bricolage Grotesque','Archivo',system-ui,sans-serif"
+                            font-size="20" font-weight="800" letter-spacing="-.8" fill="#F1F2F5">groupie</text>
+                        <g transform="translate(84,13)">
+                            <path class="pin" d="M0 -8.8 C-4.7 -8.8 -8 -5.4 -8 -.7 C-8 4.7 0 12.7 0 12.7 C0 12.7 8 4.7 8 -.7 C8 -5.4 4.7 -8.8 0 -8.8 Z" fill="#E07BFF"/>
+                            <circle cx="0" cy="-.7" r="2.9" fill="#1F2329"/>
+                        </g>
+                        <text x="100" y="19" font-family="'Bricolage Grotesque','Archivo',system-ui,sans-serif"
+                                font-size="20" font-weight="800" letter-spacing="-.8" fill="#F1F2F5">tracker</text>
+                    </svg>
+                </a>
+            </div>
+        </header>
+        <main id="main-content">
+            {{template "content" .}}
+        </main>
+        <footer class="site-footer">
+            <div class="wrap">Data from groupietrackers.herokuapp.com · Artwork from Apple</div>
+        </footer>
+    </body>
 </html>{{end}}

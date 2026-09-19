@@ -8,21 +8,20 @@
 
 ## Objective
 
-Own the complete artist-detail flow, the concert-related API resources, and the
+Own the complete artist-detail flow, the relation API resource, and the
 safe HTTP failure path.
 
 ## API responsibility
 
-- Implement the `/dates` collection operation.
 - Implement the `/relation` collection operation.
 - Build contextual requests and own status, body, decoding, and validation
-  behavior for both resources.
-- Identify and document date-format differences and relationship structure.
-- Test each operation independently with `httptest.Server`.
+  behavior for the relation resource.
+- Apply the documented relation and date validation rules.
+- Test the operation with `httptest.Server`.
 - Provide the reviewed operations to Spiros's startup coordinator.
 
-The final rules for missing, orphaned, duplicated, or conflicting relationship
-data must be agreed after the API investigation and recorded in the PRD.
+The rules for missing, orphaned, duplicated, and invalid relationship data are
+recorded in the PRD.
 
 ## Vertical feature
 
@@ -52,7 +51,7 @@ and a controlled empty-concert state when allowed by the final data policy.
 
 ## Required tests
 
-- Dates and relations endpoint success and documented failure categories.
+- Relation endpoint success and documented failure categories.
 - Existing artist returns `200` with expected detail data.
 - Malformed and non-positive IDs return `400`.
 - Valid absent artist returns `404`.
@@ -66,17 +65,16 @@ and a controlled empty-concert state when allowed by the final data policy.
 
 ## Integration points
 
-- Supply dates and relations API operations to Spiros.
+- Supply the relation API operation to Spiros.
 - Consume the stable artist lookup contract through a fake during handler
   development.
 - Provide reviewed artist and error handler entry points for Spiros to register.
 
 ## Done when
 
-- Dates and relations operations are deterministic and tested.
+- The relation operation is deterministic and tested.
 - Artist detail and all agreed client-error cases work without live API access
   in tests.
 - The standalone internal-error path is verified.
 - Spiros can integrate the API operations and handlers without changing their
   contracts.
-

@@ -1,8 +1,9 @@
-# Template data contract — foundation draft
+# Template data contract — Phase 0
 
 These are the values the current templates read. They describe presentation
 data, not API JSON types or required Go struct names. Spiros, Kostis, and Aris
-should review them before treating the foundation as frozen.
+agreed to freeze the Phase 0 contract on 2026-09-19. Later shared changes require
+team review.
 
 Each normal page is parsed separately with `base.html` and executed using the
 named `base` template. The page supplies the named `content` template.
@@ -19,19 +20,23 @@ named `base` template. The page supplies the named `content` template.
 | Value | Meaning |
 |---|---|
 | `Query` | Current search text, preserved in the form |
-| `Stats` | Optional items with `Value` and `Label` for the hero |
+| `Stats` | Hero statistics for the current result: shows, locations, countries, and bands, each with `Value` and `Label` |
 | `ResultCount` | Number of artists in the current result |
-| `Artists` | Result cards with `ID`, `Name`, `ImageURL`, `CreationYear`, `MemberCount`, and display-ready `FirstAlbum` |
+| `Artists` | Result cards with `ID`, `Name`, `ImageURL`, `CreationYear`, and `MemberCount` |
+| `YearBounds` | Full-catalogue slider limits: `CreationMin`, `CreationMax`, `AlbumMin`, `AlbumMax` |
 | `Filters` | Current optional year values: `CreationMin`, `CreationMax`, `AlbumMin`, `AlbumMax`; empty string means unset |
 | `MemberOptions` | Items with `Value`, `Label`, and `Selected` |
 | `LocationOptions` | Items with `Value`, `Label`, and `Selected` |
 | `ActiveFilters` | Display labels for applied criteria |
 | `HasActiveCriteria` | Whether the page should show its reset link |
 
-The search form submits to `/search`. Optional year inputs remain empty when
-unset; the query parser must treat an empty submitted value as no bound. The
-`locsearch` input is only for narrowing visible location choices in the dialog
-and is intentionally not submitted.
+The search form submits to `/search`. The sliders always display a value:
+their full-catalogue limits represent unset bounds. An unset slider has no
+`name` attribute and is not submitted. An active bound retains its query
+parameter name when the page renders. The later filter script uses each
+slider's `data-query-name` to add or remove that name when the user moves a
+handle. The `locsearch` input only narrows visible location choices in the
+dialog and is intentionally not submitted.
 
 ## Artist
 

@@ -1,5 +1,8 @@
 # Task 00 — Shared Foundation
 
+Status: complete. Spiros confirmed both required reviewers' agreement on
+2026-09-19; the foundation checks and local HTTP preview passed.
+
 ## Owner and reviewers
 
 - Owner: Spiros
@@ -21,6 +24,8 @@ work assigned to Kostis or Aris.
 - Catalogue behavior contract used by web handlers and their test fakes.
 - Route, query-parameter, validation, and status-code contracts from the PRD.
 - Shared deterministic data in `testdata/`.
+- A temporary root-page preview backed by deterministic fixture data; it is
+  replaced by the validated API snapshot during startup integration.
 - `base.html` containing only the common document shell.
 - `home.html` containing the hero, search, filter dialog, feedback, card grid,
   and empty state.
@@ -32,10 +37,9 @@ work assigned to Kostis or Aris.
   base-plus-page set, demonstrated by the base-plus-home set.
 - Minimal server and test baseline that compile before feature work begins.
 
-The current `web/templates/home.html` contains prototype full-page markup
-renamed from `index.html`. The foundation must split its useful markup between
-`base.html` and `home.html`; the rename alone does not implement the template
-contract.
+The base and home templates form one page set, with the document shell in
+`base.html` and the home-specific content in `home.html`. The foundation
+tests must keep that boundary intact as the prototype becomes server-rendered.
 
 ## Template contract
 
@@ -70,8 +74,9 @@ Kostis and Aris must confirm that:
 - Shared fixture data covers catalogue, detail, search, filter, and failure
   cases.
 
-After approval, `base.html`, `home.html`, route names, field names, and shared
-types are frozen. Later changes require team review.
+Spiros confirmed on 2026-09-19 that Kostis and Aris agree with the Phase 0
+contracts. `base.html`, `home.html`, route names, field names, and shared types
+are frozen. Later changes require team review.
 
 ## Done when
 
