@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
+	"time"
 )
 
 func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (relationCollectionJSON, error) {
@@ -35,6 +37,47 @@ func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (r
 	err = json.Unmarshal(data, &collection)
 	if err != nil {
 		return collection, fmt.Errorf("relation JSON: %w", err)
+	}
+
+	seen := make(map[int]bool)
+
+	for _, relation := range collection.Index {
+
+		if relation.ID <= 0 {
+			return collection, fmt.Errorf("relation validation: invalid ID %d", relation.ID)
+		}
+
+		if seen[relation.ID] {
+			return collection, fmt.Errorf("relation validation: duplicate ID %d", relation.ID)
+		}
+
+		seen[relation.ID] = true
+
+		for location, dates := range relation.DatesLocations {
+			newLocation := strings.TrimSpace(location)
+
+			if newLocation == "" {
+				return collection, fmt.Errorf("got empty or whitespace location")
+			}
+
+			if len(dates) < 1 {
+				return collection, fmt.Errorf("got empty dates")
+			}
+
+			for _, date := range dates {
+				parsedDate, err := time.Parse("02-01-2006", date)
+
+				if err != nil {
+					return collection, fmt.Errorf("got wrong date format")
+				}
+
+				formattedDate := parsedDate.Format("02-01-2006")
+
+				if date != formattedDate {
+					return collection, fmt.Errorf("got wrong date format")
+				}
+			}
+		}
 	}
 
 	return collection, nil

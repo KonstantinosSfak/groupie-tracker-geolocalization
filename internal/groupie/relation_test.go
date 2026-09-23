@@ -187,6 +187,9 @@ func TestFetchRelationsInvalidShape(t *testing.T) {
 		name string
 		body string
 	}{
+		{name: "top_level_null", body: `null`},
+		{name: "missing_index", body: `{}`},
+		{name: "index_null", body: `{"index":null}`},
 		{name: "top_level_array", body: `[{"id":1,"datesLocations":{}}]`},
 		{name: "top_level_string", body: `"relations"`},
 		{name: "index_object", body: `{"index":{}}`},
