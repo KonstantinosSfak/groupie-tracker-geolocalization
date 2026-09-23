@@ -39,6 +39,10 @@ func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (r
 		return collection, fmt.Errorf("relation JSON: %w", err)
 	}
 
+	if collection.Index == nil {
+		return collection, fmt.Errorf("relation response requires an index array")
+	}
+
 	seen := make(map[int]bool)
 
 	for _, relation := range collection.Index {
