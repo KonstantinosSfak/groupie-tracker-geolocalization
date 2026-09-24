@@ -59,3 +59,63 @@ GOCACHE=/tmp/groupie-kostis-go-cache go test ./internal/groupie ./internal/web
 ### Next checkpoint
 
 Implement the smallest relation-validation step and rerun the corresponding cases in `TestFetchRelationsInvalidContent`. The HTTP/JSON fetching foundation is already in place; the current failing tests identify the missing validation behavior.
+
+## 2026-09-24 — Resume review
+
+Status: **in progress**. The implementation has advanced beyond the previous entry: relation-content and response-shape validation are implemented, and both focused packages pass. The next checkpoint is artist-detail path/ID validation.
+
+### Progress verified
+
+- `fetchRelations` rejects non-positive and duplicate IDs, blank location keys, empty date lists, invalid calendar dates, and noncanonical `DD-MM-YYYY` strings. Parsing and formatting the date back to the required layout enforces exact formatting.
+- The response must contain a non-null `index` array. `TestFetchRelationsInvalidShape` covers null/missing index and incompatible envelope/field types.
+- Empty, null, and absent concert mappings remain accepted. Missing/orphaned relation checks still belong to Spiros's ID-based snapshot join.
+- `internal/web/errors.go` now buffers base + client-error rendering, commits the requested status only after successful rendering, and falls back to the standalone internal-error renderer on template failure.
+- `internal/web/artist.go` now defines a handler using `ArtistFinder` and templates. Its method guard renders a safe `405` page with `Allow: GET`; its `GET` branch is still empty.
+- The artist handler is not yet registered in the foundation router. Dedicated artist-handler and client-error-renderer behavior tests are still pending; passing foundation tests do not establish this coverage.
+
+### Verification
+
+```sh
+GOCACHE=/tmp/groupie-kostis-go-cache go test ./internal/groupie ./internal/web
+```
+
+- `internal/groupie`: **PASS**, including the previously failing content-validation cases and response-shape cases.
+- `internal/web`: **PASS**.
+- The sandbox blocked local test-server sockets; rerunning the same focused command outside the sandbox passed.
+- No production code was changed during this review. Full-project tests, race checks, vet, and formatting checks were not run at this checkpoint.
+
+### Next checkpoint and remaining work
+
+Continue in `artistHandler.ServeHTTP` with route/ID validation: requests matching `/artists/{id}` need an integer ID greater than zero; malformed or non-positive IDs render a safe `400` through `renderClientError`. Unknown routes and extra path segments remain `404`, distinct from malformed IDs. Keep method enforcement limited to known routes.
+
+After reviewing that small step, add fake-based handler tests and artist lookup (`404` for an absent positive ID), then prepare and render the successful detail page. Concert display/show counts, remaining client-error wiring, middleware, failure-path tests, and integration handoff remain unfinished. Central route registration and startup coordination remain Spiros's ownership.
+
+
+### Artist-handler mentoring checkpoint
+
+- Added route-shape checks (`404`), method enforcement (`405` with `Allow: GET`), and integer/positive-ID validation (`400`) in that order.
+- Added the `ArtistFinder` lookup and missing-artist `404` response.
+- Added `concertPageData`, `artistDetailCard`, and `artistPageData`, plus `prepareArtistPage` to format dates and location labels, preserve catalogue ordering, and count every concert date.
+- **Placement issue corrected:** the missing-artist branch renders its `404` and returns; successful page preparation/rendering now follows that branch. Source review confirms the intended control flow.
+- Re-ran `go test ./internal/web` with the temporary Go cache: **PASS**. Existing tests do not exercise the new artist handler or preparation helper, so this does not verify their behavior.
+- Next: add fake-based artist-handler tests, starting with an existing artist returning `200` and expected HTML, then missing-artist `404`, input/method cases, and page-preparation coverage. Central route integration and the remaining reliability work are still pending.
+
+
+### Artist and error tests added
+
+Added tests at Kostis's request; production implementation files were not changed during this testing step.
+
+- `internal/web/artist_test.go`: a fake `ArtistFinder` records requested IDs. Tests exercise the actual artist handler with real templates and `httptest.ResponseRecorder`: existing artist details and escaped HTML, nil/empty concerts, malformed/non-positive/overflowing IDs, missing artists, unknown paths/extra segments, method enforcement and `Allow: GET`, and route/method/ID precedence. Invalid requests must not query the catalogue. Tests also catch a missing artist accidentally continuing into detail rendering and verify that an artist-template failure produces a safe buffered `500`.
+- `internal/web/artist_page_test.go`: checks prepared artist fields, readable location labels, formatted dates, preservation of catalogue order and source data, total concert-date counts, and nil/empty concert mappings.
+- `internal/web/errors_test.go`: checks base + client-error `400`/`404`/`405` pages, HTML escaping, buffered client-error failure, standalone internal-error rendering, and safe plain-text fallback when the internal-error template is missing or fails during execution.
+- All new tests use fixed local data, fake catalogue lookups, real local templates, or deliberately failing in-memory templates. They do not call the live API or wait for startup integration.
+
+Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go commands:
+
+- `go test ./internal/web`: **PASS**.
+- `go test ./...`: **PASS**.
+- `go test -race ./...`: **PASS**.
+- `go vet ./...`: **PASS**.
+- `gofmt -l .`: **clean** (no files listed).
+
+The new artist and error behavior is now covered at handler/helper level. These tests instantiate `artistHandler` directly; they do not establish central router registration or startup integration. Remaining Task 02 work includes the integration handoff, shared route client-error wiring, panic recovery, security headers, request logging, and tests for those middleware paths.
