@@ -150,8 +150,9 @@ func locationLabel(key string) string {
 		parts[i] = strings.Join(words, " ")
 	}
 	if len(parts) == 2 {
-		if strings.EqualFold(parts[1], "usa") {
-			parts[1] = "USA"
+		switch strings.ToLower(parts[1]) {
+		case "usa", "uk":
+			parts[1] = strings.ToUpper(parts[1])
 		}
 		return parts[0] + ", " + parts[1]
 	}
