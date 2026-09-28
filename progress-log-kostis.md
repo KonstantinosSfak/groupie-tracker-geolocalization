@@ -171,3 +171,28 @@ Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go comman
 - `gofmt -l .`: **clean**.
 
 Central registration remains pending; tests construct handlers and middleware directly. Next: implement and test request logging, then complete shared client-error wiring and the integration handoff with Spiros.
+
+## 2026-09-28 — Request logging and middleware tests
+
+Status: **in progress**. Kostis implemented `internal/web/middleware_logging.go`: a per-request writer records the first final status and actual bytes written, preserves each write's count/error, and leaves informational statuses open for the final response. The middleware logs method, path, status, total bytes, and elapsed time after the downstream handler returns. Empty responses log `200`; query strings are excluded and method/path values are quoted.
+
+Added `internal/web/middleware_logging_test.go` at Kostis's request. Production implementation files were not changed during this testing step.
+
+- Tests cover empty responses, implicit/explicit statuses, multiple UTF-8 body writes, `204`, and `400`/`404`/`405`, preserving response content, headers, request identity, and one downstream call.
+- Each write returns its own count; partial failures contribute only their actual byte count to the log and preserve the underlying error.
+- Informational statuses do not replace the final logged status, and later final-status writes are ignored.
+- Each request produces one parseable access-log line. Elapsed time is checked against handler/request measurements without sleeps or exact timing expectations.
+- Query values are absent from logs, and quotes/newlines in decoded paths remain escaped on one log line.
+- Reusing the middleware verifies independent per-request status and byte totals.
+- The composed order `requestLogging` -> `securityHeaders` -> `recoverPanics` -> handler logs final HTML/plain-text `500` responses accurately, while preserving responses already committed before a panic.
+- Tests use fake handlers/writers, local templates, response recorders, and buffer-backed loggers; no live API is involved.
+
+Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go commands:
+
+- Focused `TestRequestLogging` tests with `-count=1`: **PASS**.
+- `go test ./...`: **PASS**.
+- `go test -race ./...`: **PASS**.
+- `go vet ./...`: **PASS**.
+- `gofmt -l .`: **clean**.
+
+Central registration and configuring the application logger to write to stderr remain integration work. Next: review the remaining handler/API entry points and shared client-error wiring for the integration handoff with Spiros; direct middleware tests do not establish complete router/startup integration.
