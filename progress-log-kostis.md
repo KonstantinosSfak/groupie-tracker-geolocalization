@@ -148,3 +148,26 @@ Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go comman
 - `gofmt -l .`: **clean**.
 
 These tests exercise the middleware directly; central router registration remains pending. Next: continue with the agreed security headers and request logging in separately owned middleware files, then complete the shared client-error wiring and integration handoff with Spiros.
+
+## 2026-09-28 — Security headers and middleware tests
+
+Status: **in progress**. Kostis added `internal/web/middleware_security.go`. It sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, and `X-Frame-Options: DENY` before calling the next handler. These values were selected during the mentoring checkpoint; the PRD requires basic security headers without prescribing exact values.
+
+Added `internal/web/middleware_security_test.go` at Kostis's request. Production implementation files were not changed during this testing step.
+
+- Success cases cover empty responses, implicit `200`, explicit status/body, and `204`. They preserve the request, body, status, content type, and unrelated headers, and call the next handler once.
+- Header assertions use `recorder.Result().Header` to check the headers present when the response was committed.
+- Real artist-handler cases cover `400`, missing-artist/unknown-route `404`, and `405` with `Allow: GET`.
+- Composition with `recoverPanics` covers standalone HTML `500` and plain-text fallback when the internal-error template is missing or fails.
+- A client-error template failure independently verifies security headers on the controlled `500` response.
+- Tests use local templates, fake catalogue lookups/handlers, and response recorders; no live API is involved.
+
+Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go commands:
+
+- Focused `TestSecurityHeaders` tests with `-count=1`: **PASS**.
+- `go test ./...`: **PASS**.
+- `go test -race ./...`: **PASS**.
+- `go vet ./...`: **PASS**.
+- `gofmt -l .`: **clean**.
+
+Central registration remains pending; tests construct handlers and middleware directly. Next: implement and test request logging, then complete shared client-error wiring and the integration handoff with Spiros.
