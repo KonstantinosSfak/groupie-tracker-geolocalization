@@ -196,3 +196,11 @@ Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go comman
 - `gofmt -l .`: **clean**.
 
 Central registration and configuring the application logger to write to stderr remain integration work. Next: review the remaining handler/API entry points and shared client-error wiring for the integration handoff with Spiros; direct middleware tests do not establish complete router/startup integration.
+
+## 2026-09-28 — Integration handoff prepared
+
+Prepared [docs/kostis-integration-handoff.md](docs/kostis-integration-handoff.md) against commit `4a43efe`. It records the existing relation, artist, error-rendering, and middleware entry points; their package boundaries and dependencies; the middleware order; and remaining startup/router verification.
+
+The review confirms that the current application still uses the Phase 0 fixture catalogue and foundation router. Artist registration, shared HTML client-error wiring, middleware attachment, stderr logger configuration, and production startup remain integration work with Spiros.
+
+This checkpoint changes documentation only. Local handoff links and whitespace were checked; the previously passing Go checks were not rerun. Task 02 remains in progress pending handoff review and integration verification.
