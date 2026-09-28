@@ -119,3 +119,32 @@ Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go comman
 - `gofmt -l .`: **clean** (no files listed).
 
 The new artist and error behavior is now covered at handler/helper level. These tests instantiate `artistHandler` directly; they do not establish central router registration or startup integration. Remaining Task 02 work includes the integration handoff, shared route client-error wiring, panic recovery, security headers, request logging, and tests for those middleware paths.
+
+## 2026-09-28 — Panic recovery and middleware tests
+
+Status: **in progress**. Kostis implemented response-commitment tracking and connected it to panic recovery during the mentoring checkpoint:
+
+- `recoveryResponseWriter.WriteHeader` forwards informational statuses without committing, tracks the first final status, and ignores later status writes.
+- `Write` tracks the implicit `200` before forwarding the body and preserves the underlying byte count and error.
+- `recoverPanics` creates a wrapper per request, passes it to the next handler, logs recovered panics, and renders the standalone `500` only when a panic occurs before commitment.
+- The commitment check was moved inside the panic branch so normal handlers that write nothing do not incorrectly receive `500`.
+
+Added `internal/web/middleware_recovery_test.go` at Kostis's request. Production implementation files were not changed during this testing step.
+
+- Tests cover safe standalone HTML and private panic logging, including a panic after setting headers but before writing a status or body.
+- Missing/failing internal-error templates produce the exact plain-text fallback without partial HTML or diagnostics.
+- Normal empty, header-only, explicit-status, and body responses remain unchanged and produce no panic log.
+- Panics after explicit or implicit commitment preserve the original status/body without appending an error page.
+- Reusing the middleware across requests verifies independent commitment state.
+- A recording writer verifies informational statuses followed by explicit/implicit final statuses, recovery after early hints, suppression of later status writes, and propagation of partial-write counts/errors.
+- Tests use local templates, fake handlers, response recorders, and a recording writer; no live API is involved.
+
+Verification completed with `GOCACHE=/tmp/groupie-kostis-go-cache` for Go commands:
+
+- Focused recovery/writer tests with `-count=1`: **PASS**.
+- `go test ./...`: **PASS**.
+- `go test -race ./...`: **PASS**.
+- `go vet ./...`: **PASS**.
+- `gofmt -l .`: **clean**.
+
+These tests exercise the middleware directly; central router registration remains pending. Next: continue with the agreed security headers and request logging in separately owned middleware files, then complete the shared client-error wiring and integration handoff with Spiros.
