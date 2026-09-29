@@ -22,7 +22,7 @@ func renderClientError(w http.ResponseWriter, templates *Templates, data clientE
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/html; charset = utf-8")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
 	w.WriteHeader(data.Status)
 	_, _ = w.Write(rendered.Bytes())
