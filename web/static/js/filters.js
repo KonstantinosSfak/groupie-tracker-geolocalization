@@ -19,8 +19,8 @@
     const locationList = document.getElementById("loclist");
 
     const ranges = [
-        { min: "formed-min", max: "formed-max", low: "formed-lo", high: "formed-hi" },
-        { min: "album-min", max: "album-max", low: "album-lo", high: "album-hi" },
+        { min: "formed-min", max: "formed-max", low: "formed-lo", high: "formed-hi", fill: "formed-fill" },
+        { min: "album-min", max: "album-max", low: "album-lo", high: "album-hi", fill: "album-fill" },
     ];
 
     const checkboxes = () =>
@@ -73,8 +73,19 @@
         if (!min || !max) return;
         if (low) low.textContent = min.value;
         if (high) high.textContent = max.value;
+        paintFill(range, min, max);
         updateSubmissionState(min);
         updateSubmissionState(max);
+    }
+
+    // The highlighted part of the shared track runs between the two handles.
+    function paintFill(range, min, max) {
+        const fill = document.getElementById(range.fill);
+        if (!fill) return;
+        const lowest = Number(min.min);
+        const span = Number(min.max) - lowest || 1;
+        fill.style.left = ((Number(min.value) - lowest) / span) * 100 + "%";
+        fill.style.width = ((Number(max.value) - Number(min.value)) / span) * 100 + "%";
     }
 
     function paintAll() {
@@ -102,7 +113,15 @@
     // without opening the dialog.
     function paintActiveCount() {
         const count = activeCount();
-        openButton.textContent = count > 0 ? "Filters (" + count + ")" : "Filters";
+        openButton.textContent = "Filters";
+        openButton.classList.toggle("on", count > 0);
+        if (count > 0) {
+            const badge = document.createElement("span");
+            badge.className = "badge";
+            badge.textContent = count;
+            badge.setAttribute("aria-label", count + " active");
+            openButton.appendChild(badge);
+        }
     }
 
     // ---- dialog ----

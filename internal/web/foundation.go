@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -37,7 +38,7 @@ type homePageData struct {
 	Stats             []homeStat
 	ResultCount       int
 	Artists           []artistCard
-	ActiveFilters     []string
+	ActiveFilters     []activeFilter
 	HasActiveCriteria bool
 	MemberOptions     []filterOption
 	LocationOptions   []filterOption
@@ -52,10 +53,11 @@ type yearFilterValues struct {
 	AlbumMax    string
 }
 
-// NewFoundationHandler serves the temporary Phase 0 catalogue preview.
-func NewFoundationHandler(templates *Templates, catalogue CatalogueLister, staticDir string) (http.Handler, error) {
-	if templates == nil || catalogue == nil {
-		return nil, fmt.Errorf("foundation handler requires templates and catalogue")
+// NewHandler assembles every route behind the middleware chain. Request
+// order: logging -> security headers -> panic recovery -> router.
+func NewHandler(templates *Templates, catalogue Catalogue, staticDir string, logger *log.Logger) (http.Handler, error) {
+	if templates == nil || catalogue == nil || logger == nil {
+		return nil, fmt.Errorf("handler requires templates, catalogue, and logger")
 	}
 	info, err := os.Stat(staticDir)
 	if err != nil {
@@ -64,15 +66,24 @@ func NewFoundationHandler(templates *Templates, catalogue CatalogueLister, stati
 	if !info.IsDir() {
 		return nil, fmt.Errorf("static path is not a directory")
 	}
+	search, err := NewSearchHandler(templates, catalogue)
+	if err != nil {
+		return nil, err
+	}
+	suggestions, err := NewSuggestionsHandler(catalogue)
+	if err != nil {
+		return nil, err
+	}
+	artist := &artistHandler{finder: catalogue, templates: templates}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			renderNotFound(w, templates)
 			return
 		}
 		if r.Method != http.MethodGet {
-			methodNotAllowed(w)
+			renderMethodNotAllowed(w, templates)
 			return
 		}
 		result := catalogue.AllArtists()
@@ -81,6 +92,12 @@ func NewFoundationHandler(templates *Templates, catalogue CatalogueLister, stati
 			renderInternalError(w, templates.internalError)
 		}
 	})
+	// "/artists" is registered as well as "/artists/" so the mux does not
+	// answer the bare path with its own redirect; the artist handler owns both.
+	mux.Handle("/artists", artist)
+	mux.Handle("/artists/", artist)
+	mux.Handle("/search", search)
+	mux.Handle("/api/search/suggestions", suggestions)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			methodNotAllowed(w)
@@ -91,12 +108,13 @@ func NewFoundationHandler(templates *Templates, catalogue CatalogueLister, stati
 	})
 	mux.Handle("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
-			methodNotAllowed(w)
+			renderMethodNotAllowed(w, templates)
 			return
 		}
 		http.StripPrefix("/static/", http.FileServer(http.Dir(staticDir))).ServeHTTP(w, r)
 	}))
-	return mux, nil
+
+	return requestLogging(securityHeaders(recoverPanics(mux, templates, logger)), logger), nil
 }
 
 func prepareHomePage(result groupie.Result, options groupie.FilterOptions) homePageData {

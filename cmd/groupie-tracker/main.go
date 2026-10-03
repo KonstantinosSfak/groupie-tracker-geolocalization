@@ -1,37 +1,25 @@
 package main
 
 import (
-	"encoding/json"
-	"errors"
+	"context"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"groupie-tracker/internal/groupie"
 	"groupie-tracker/internal/web"
 )
 
-type fixtureCatalogue struct {
-	result  groupie.Result
-	options groupie.FilterOptions
-}
-
-func (catalogue fixtureCatalogue) AllArtists() groupie.Result {
-	return groupie.Result{
-		Artists:    append([]groupie.ArtistSummary(nil), catalogue.result.Artists...),
-		Statistics: catalogue.result.Statistics,
-	}
-}
-
-func (catalogue fixtureCatalogue) FilterOptions() groupie.FilterOptions {
-	return groupie.FilterOptions{
-		YearBounds:   catalogue.options.YearBounds,
-		MemberCounts: append([]int(nil), catalogue.options.MemberCounts...),
-		Locations:    append([]string(nil), catalogue.options.Locations...),
-	}
-}
+const (
+	apiBaseURL      = "https://groupietrackers.herokuapp.com/api"
+	clientTimeout   = 10 * time.Second // per API request
+	startupTimeout  = 15 * time.Second // whole catalogue load
+	shutdownTimeout = 10 * time.Second // in-flight requests on Ctrl-C
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -39,49 +27,58 @@ func main() {
 	}
 }
 
+// run returns startup errors to main, which may terminate; once the server is
+// listening, request errors are handled by the handlers and never stop it.
 func run() error {
+	logger := log.New(os.Stderr, "", log.LstdFlags)
+
 	templates, err := web.LoadTemplates("web/templates")
 	if err != nil {
 		return err
 	}
 
-	fixture, err := os.ReadFile("testdata/home.json")
+	// ctx is canceled on Ctrl-C or SIGTERM, during startup or while serving.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	startupCtx, cancelStartup := context.WithTimeout(ctx, startupTimeout)
+	catalogue, err := groupie.LoadCatalogue(startupCtx, &http.Client{Timeout: clientTimeout}, apiBaseURL)
+	cancelStartup()
 	if err != nil {
-		return fmt.Errorf("read foundation catalogue fixture: %w", err)
-	}
-	var preview struct {
-		Result        groupie.Result
-		FilterOptions groupie.FilterOptions
-	}
-	if err := json.Unmarshal(fixture, &preview); err != nil {
-		return fmt.Errorf("decode foundation catalogue fixture: %w", err)
-	}
-	if len(preview.Result.Artists) == 0 {
-		return fmt.Errorf("foundation catalogue fixture contains no artists")
-	}
-	bounds := preview.FilterOptions.YearBounds
-	if bounds.CreationMin <= 0 || bounds.AlbumMin <= 0 ||
-		bounds.CreationMin > bounds.CreationMax || bounds.AlbumMin > bounds.AlbumMax {
-		return fmt.Errorf("foundation catalogue fixture has invalid year bounds")
+		return fmt.Errorf("load catalogue: %w", err)
 	}
 
-	handler, err := web.NewFoundationHandler(templates, fixtureCatalogue{
-		result: preview.Result, options: preview.FilterOptions,
-	}, "web/static")
+	handler, err := web.NewHandler(templates, catalogue, "web/static", logger)
 	if err != nil {
 		return err
 	}
 	server := &http.Server{
 		Addr:              ":8080",
 		Handler:           handler,
+		ErrorLog:          logger,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-	log.Printf("Groupie Tracker foundation preview listening on %s", server.Addr)
-	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("serve foundation preview: %w", err)
+
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- server.ListenAndServe()
+	}()
+	logger.Printf("Groupie Tracker listening on http://localhost%s", server.Addr)
+
+	select {
+	case err := <-serveErr:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+
+	logger.Print("shutting down")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		return fmt.Errorf("shutdown: %w", err)
 	}
 	return nil
 }

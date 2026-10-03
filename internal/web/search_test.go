@@ -203,3 +203,38 @@ func TestSearchRejectsOtherMethods(t *testing.T) {
 		t.Errorf("Allow = %q, want %q", got, "GET")
 	}
 }
+
+func TestActiveFiltersRemoveOnlyTheirOwnFilter(t *testing.T) {
+	year := 1970
+	criteria := groupie.Criteria{
+		Query:        "queen",
+		CreationMin:  &year,
+		MemberCounts: []int{4, 5},
+		LocationKeys: []string{"london-uk"},
+	}
+
+	got := map[string]string{}
+	for _, filter := range activeFilters(criteria) {
+		got[filter.Label] = filter.RemoveURL
+	}
+	want := map[string]string{
+		"Formed from 1970": "/search?location=london-uk&members=4&members=5&q=queen",
+		"4 members":        "/search?creationMin=1970&location=london-uk&members=5&q=queen",
+		"5 members":        "/search?creationMin=1970&location=london-uk&members=4&q=queen",
+		"London, UK":       "/search?creationMin=1970&members=4&members=5&q=queen",
+	}
+	for label, url := range want {
+		if got[label] != url {
+			t.Errorf("%q remove URL = %q, want %q", label, got[label], url)
+		}
+	}
+	if len(criteria.MemberCounts) != 2 {
+		t.Error("building a remove URL changed the original criteria")
+	}
+}
+
+func TestSearchURLWithoutCriteriaIsHome(t *testing.T) {
+	if got := searchURL(groupie.Criteria{}); got != "/" {
+		t.Fatalf("searchURL(empty) = %q, want /", got)
+	}
+}

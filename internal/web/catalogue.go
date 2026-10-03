@@ -23,3 +23,11 @@ type ArtistSearcher interface {
 type SuggestionFinder interface {
 	Suggestions(query string, limit int) []groupie.Suggestion
 }
+
+// Catalogue is everything the assembled application reads from the snapshot.
+type Catalogue interface {
+	CatalogueLister
+	ArtistFinder
+	ArtistSearcher
+	SuggestionFinder
+}

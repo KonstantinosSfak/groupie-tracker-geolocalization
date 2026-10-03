@@ -27,7 +27,7 @@ named `base` template. The page supplies the named `content` template.
 | `Filters` | Current optional year values: `CreationMin`, `CreationMax`, `AlbumMin`, `AlbumMax`; empty string means unset |
 | `MemberOptions` | Items with `Value`, `Label`, and `Selected` |
 | `LocationOptions` | Items with `Value`, `Label`, and `Selected` |
-| `ActiveFilters` | Display labels for applied criteria |
+| `ActiveFilters` | Applied criteria as chips, each with `Label` and `RemoveURL` (the current search without that one filter; `/` when nothing would remain) |
 | `HasActiveCriteria` | Whether the page should show its reset link |
 
 The search form submits to `/search`. The sliders always display a value:
@@ -60,10 +60,24 @@ The template only displays prepared values.
 `internal-error.html` accepts no data, does not depend on the base, and never
 displays the internal diagnostic.
 
-## Browser behavior not yet implemented
+## Browser behavior
 
-The current templates provide stable hooks for suggestions and the filter
-dialog. Opening and closing the dialog, focus management, typing suggestions,
-location-option narrowing, and live value indicators belong to the later
-JavaScript work. Server-rendered catalogue cards and ordinary GET search do not
-depend on that JavaScript.
+`base.html` loads `discovery.css`, `filters.js`, and `suggestions.js` on every
+page. The scripts check for their hooks and do nothing on pages without them.
+
+- `filters.js` opens and closes the dialog (Escape, backdrop click, Cancel
+  restores the state from when it opened), traps focus, narrows location
+  options, keeps the two handles of each year range from crossing, paints the
+  `.fill` between them, adds or removes each slider's `name`, and shows the
+  active filter count as a `.badge` on the Filters button.
+- `suggestions.js` fetches `/api/search/suggestions` as the visitor types.
+- Each chip's ✕ is an ordinary link to its `RemoveURL`.
+
+Server-rendered catalogue cards, GET search, and chip removal work without
+JavaScript.
+
+## Change log
+
+- 2026-10-03: `ActiveFilters` changed from plain labels to `Label` +
+  `RemoveURL`; year sliders gained `.track` and `.fill` elements. Reviewed and
+  approved by Spiros, Kostis, and Aris.

@@ -3,6 +3,7 @@ package groupie
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -35,5 +36,32 @@ func fetchArtists(ctx context.Context, client *http.Client, baseURL string) ([]a
 	if err != nil {
 		return nil, fmt.Errorf("fetch artists: unable to unmarshal JSON: %w", err)
 	}
+
+	if err := validateArtists(artists); err != nil {
+		return nil, fmt.Errorf("fetch artists: %w", err)
+	}
+
 	return artists, nil
+}
+
+func validateArtists(artists []artistJSON) error {
+	if len(artists) == 0 {
+		return errors.New("artists API is empty")
+	}
+	seen := make(map[int]bool)
+
+	for index, artist := range artists {
+		if artist.ID <= 0 {
+			return fmt.Errorf("artist at index %d: found invalid ID %d", index, artist.ID)
+		}
+		if artist.Name == "" {
+			return fmt.Errorf("artist at index %d: found empty name", index)
+		}
+		if _, ok := seen[artist.ID]; ok {
+			return fmt.Errorf("artist at index %d: found duplicate ID %d", index, artist.ID)
+		}
+		seen[artist.ID] = true
+	}
+
+	return nil
 }

@@ -1,6 +1,8 @@
 package web
 
 import (
+	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -23,6 +25,16 @@ func (fake fakeLister) FilterOptions() groupie.FilterOptions {
 	return fake.options
 }
 
+// routerCatalogue adds empty search, detail, and suggestion behavior to a
+// lister so route tests can build the full handler.
+type routerCatalogue struct {
+	CatalogueLister
+}
+
+func (routerCatalogue) FindArtist(int) (groupie.Artist, bool)        { return groupie.Artist{}, false }
+func (routerCatalogue) Search(groupie.Criteria) groupie.Result       { return groupie.Result{} }
+func (routerCatalogue) Suggestions(string, int) []groupie.Suggestion { return nil }
+
 func foundationHandler(t *testing.T, catalogue CatalogueLister) http.Handler {
 	t.Helper()
 	root := filepath.Join("..", "..", "web")
@@ -30,7 +42,7 @@ func foundationHandler(t *testing.T, catalogue CatalogueLister) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewFoundationHandler(templates, catalogue, filepath.Join(root, "static"))
+	handler, err := NewHandler(templates, routerCatalogue{catalogue}, filepath.Join(root, "static"), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}

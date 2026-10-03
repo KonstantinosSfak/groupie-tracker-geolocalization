@@ -16,7 +16,7 @@
         <div class="wrap">
             <button class="fbtn" id="openfilters" type="button" aria-haspopup="dialog" aria-controls="scrim">Filters</button>
             <div class="chips" id="chips" aria-label="Active filters">
-                {{range .ActiveFilters}}<span class="chip">{{.}}</span>{{end}}
+                {{range .ActiveFilters}}<span class="chip">{{.Label}}<a class="chip-remove" href="{{.RemoveURL}}" aria-label="Remove filter: {{.Label}}">✕</a></span>{{end}}
             </div>
             <a class="clearall" id="clearall" href="/" {{if not .HasActiveCriteria}}hidden{{end}}>Clear all</a>
             <span class="count" id="count" role="status">{{.ResultCount}} {{if eq .ResultCount 1}}band{{else}}bands{{end}}</span>
@@ -79,11 +79,12 @@
           <span id="formed-hi">{{if .Filters.CreationMax}}{{.Filters.CreationMax}}{{else}}{{.YearBounds.CreationMax}}{{end}}</span>
         </div>
         <div class="range">
-          <label for="formed-min">From</label>
+          <div class="track"></div><div class="fill" id="formed-fill"></div>
+          <label class="sr-only" for="formed-min">From</label>
           <input type="range" id="formed-min" min="{{.YearBounds.CreationMin}}" max="{{.YearBounds.CreationMax}}"
             value="{{if .Filters.CreationMin}}{{.Filters.CreationMin}}{{else}}{{.YearBounds.CreationMin}}{{end}}"
             step="1" form="search-form" data-query-name="creationMin" {{if .Filters.CreationMin}}name="creationMin"{{end}}>
-          <label for="formed-max">Until</label>
+          <label class="sr-only" for="formed-max">Until</label>
           <input type="range" id="formed-max" min="{{.YearBounds.CreationMin}}" max="{{.YearBounds.CreationMax}}"
             value="{{if .Filters.CreationMax}}{{.Filters.CreationMax}}{{else}}{{.YearBounds.CreationMax}}{{end}}"
             step="1" form="search-form" data-query-name="creationMax" {{if .Filters.CreationMax}}name="creationMax"{{end}}>
@@ -97,11 +98,12 @@
           <span id="album-hi">{{if .Filters.AlbumMax}}{{.Filters.AlbumMax}}{{else}}{{.YearBounds.AlbumMax}}{{end}}</span>
         </div>
         <div class="range">
-          <label for="album-min">From</label>
+          <div class="track"></div><div class="fill" id="album-fill"></div>
+          <label class="sr-only" for="album-min">From</label>
           <input type="range" id="album-min" min="{{.YearBounds.AlbumMin}}" max="{{.YearBounds.AlbumMax}}"
             value="{{if .Filters.AlbumMin}}{{.Filters.AlbumMin}}{{else}}{{.YearBounds.AlbumMin}}{{end}}"
             step="1" form="search-form" data-query-name="albumMin" {{if .Filters.AlbumMin}}name="albumMin"{{end}}>
-          <label for="album-max">Until</label>
+          <label class="sr-only" for="album-max">Until</label>
           <input type="range" id="album-max" min="{{.YearBounds.AlbumMin}}" max="{{.YearBounds.AlbumMax}}"
             value="{{if .Filters.AlbumMax}}{{.Filters.AlbumMax}}{{else}}{{.YearBounds.AlbumMax}}{{end}}"
             step="1" form="search-form" data-query-name="albumMax" {{if .Filters.AlbumMax}}name="albumMax"{{end}}>

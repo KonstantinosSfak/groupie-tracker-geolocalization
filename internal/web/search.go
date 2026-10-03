@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -37,7 +38,7 @@ func NewSearchHandler(templates *Templates, catalogue ArtistSearcher) (http.Hand
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
-			methodNotAllowed(w)
+			renderMethodNotAllowed(w, templates)
 			return
 		}
 		options := catalogue.FilterOptions()
@@ -211,32 +212,76 @@ func prepareSearchPage(result groupie.Result, options groupie.FilterOptions, cri
 		data.LocationOptions[i].Selected = selectedLocationKeys[option.Value]
 	}
 
-	data.ActiveFilters = activeFilterLabels(criteria)
+	data.ActiveFilters = activeFilters(criteria)
 	data.HasActiveCriteria = criteria.Query != "" || len(data.ActiveFilters) > 0
 	return data
 }
 
-// activeFilterLabels describes the applied filters in plain language, so the
+// activeFilter is one applied filter chip. RemoveURL is the current search
+// with only this filter taken out, so each chip can be dropped with a plain
+// link and no JavaScript.
+type activeFilter struct {
+	Label     string
+	RemoveURL string
+}
+
+// activeFilters describes the applied filters in plain language, so the
 // visitor can see what is narrowing the results without opening the dialog.
-func activeFilterLabels(criteria groupie.Criteria) []string {
-	labels := []string{}
+func activeFilters(criteria groupie.Criteria) []activeFilter {
+	filters := []activeFilter{}
 	if label := rangeLabel("Formed", criteria.CreationMin, criteria.CreationMax); label != "" {
-		labels = append(labels, label)
+		without := criteria
+		without.CreationMin, without.CreationMax = nil, nil
+		filters = append(filters, activeFilter{Label: label, RemoveURL: searchURL(without)})
 	}
 	if label := rangeLabel("First album", criteria.AlbumMin, criteria.AlbumMax); label != "" {
-		labels = append(labels, label)
+		without := criteria
+		without.AlbumMin, without.AlbumMax = nil, nil
+		filters = append(filters, activeFilter{Label: label, RemoveURL: searchURL(without)})
 	}
 	for _, count := range criteria.MemberCounts {
+		label := fmt.Sprintf("%d members", count)
 		if count == 1 {
-			labels = append(labels, "1 member")
-			continue
+			label = "1 member"
 		}
-		labels = append(labels, fmt.Sprintf("%d members", count))
+		without := criteria
+		without.MemberCounts = slices.DeleteFunc(slices.Clone(criteria.MemberCounts), func(c int) bool { return c == count })
+		filters = append(filters, activeFilter{Label: label, RemoveURL: searchURL(without)})
 	}
 	for _, key := range criteria.LocationKeys {
-		labels = append(labels, locationLabel(key))
+		without := criteria
+		without.LocationKeys = slices.DeleteFunc(slices.Clone(criteria.LocationKeys), func(k string) bool { return k == key })
+		filters = append(filters, activeFilter{Label: locationLabel(key), RemoveURL: searchURL(without)})
 	}
-	return labels
+	return filters
+}
+
+// searchURL encodes criteria with the same parameter names the form submits.
+// Empty criteria lead back to the unfiltered home page.
+func searchURL(criteria groupie.Criteria) string {
+	values := url.Values{}
+	if criteria.Query != "" {
+		values.Set("q", criteria.Query)
+	}
+	for name, year := range map[string]*int{
+		"creationMin": criteria.CreationMin, "creationMax": criteria.CreationMax,
+		"albumMin": criteria.AlbumMin, "albumMax": criteria.AlbumMax,
+	} {
+		if year != nil {
+			values.Set(name, strconv.Itoa(*year))
+		}
+	}
+	for _, count := range criteria.MemberCounts {
+		values.Add("members", strconv.Itoa(count))
+	}
+	for _, key := range criteria.LocationKeys {
+		values.Add("location", key)
+	}
+	if len(values) == 0 {
+		return "/"
+	}
+	// Encode sorts by key, so the URL does not depend on map order.
+	return "/search?" + values.Encode()
 }
 
 func rangeLabel(prefix string, min, max *int) string {

@@ -15,12 +15,12 @@ func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (r
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/relation", nil)
 
 	if err != nil {
-		return collection, err
+		return collection, fmt.Errorf("fetch relations: unable to create request: %w", err)
 	}
 	resp, err := client.Do(req)
 
 	if err != nil {
-		return collection, err
+		return collection, fmt.Errorf("fetch relations: could not execute the request: %w", err)
 	}
 
 	defer resp.Body.Close()
@@ -31,16 +31,16 @@ func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (r
 	data, err := io.ReadAll(resp.Body)
 
 	if err != nil {
-		return collection, fmt.Errorf("read relation body: %w", err)
+		return collection, fmt.Errorf("fetch relations: unable to read body: %w", err)
 	}
 
 	err = json.Unmarshal(data, &collection)
 	if err != nil {
-		return collection, fmt.Errorf("relation JSON: %w", err)
+		return collection, fmt.Errorf("fetch relations: unable to unmarshal JSON: %w", err)
 	}
 
 	if collection.Index == nil {
-		return collection, fmt.Errorf("relation response requires an index array")
+		return collection, fmt.Errorf("fetch relations: response requires an index array")
 	}
 
 	seen := make(map[int]bool)
@@ -48,11 +48,11 @@ func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (r
 	for _, relation := range collection.Index {
 
 		if relation.ID <= 0 {
-			return collection, fmt.Errorf("relation validation: invalid ID %d", relation.ID)
+			return collection, fmt.Errorf("fetch relations: invalid ID %d", relation.ID)
 		}
 
 		if seen[relation.ID] {
-			return collection, fmt.Errorf("relation validation: duplicate ID %d", relation.ID)
+			return collection, fmt.Errorf("fetch relations: duplicate ID %d", relation.ID)
 		}
 
 		seen[relation.ID] = true
@@ -61,24 +61,24 @@ func fetchRelations(ctx context.Context, client *http.Client, baseURL string) (r
 			newLocation := strings.TrimSpace(location)
 
 			if newLocation == "" {
-				return collection, fmt.Errorf("got empty or whitespace location")
+				return collection, fmt.Errorf("fetch relations: relation id %d: empty or whitespace location", relation.ID)
 			}
 
 			if len(dates) < 1 {
-				return collection, fmt.Errorf("got empty dates")
+				return collection, fmt.Errorf("fetch relations: relation id %d: location %q has no dates", relation.ID, location)
 			}
 
 			for _, date := range dates {
 				parsedDate, err := time.Parse("02-01-2006", date)
 
 				if err != nil {
-					return collection, fmt.Errorf("got wrong date format")
+					return collection, fmt.Errorf("fetch relations: relation id %d: invalid date %q", relation.ID, date)
 				}
 
 				formattedDate := parsedDate.Format("02-01-2006")
 
 				if date != formattedDate {
-					return collection, fmt.Errorf("got wrong date format")
+					return collection, fmt.Errorf("fetch relations: relation id %d: invalid date %q", relation.ID, date)
 				}
 			}
 		}

@@ -10,6 +10,3 @@ API.
 `invalid-duplicate-artists.json` and `invalid-relation-date.json` isolate two
 startup validation failures. Later tests can derive other invalid cases from
 the valid fixtures without adding many near-identical files.
-
-`home.json` is a temporary, server-ready catalogue preview for Phase 0. It
-does not replace the API-derived snapshot planned for production startup.

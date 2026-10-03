@@ -61,16 +61,71 @@
 
 /* ---- filter dialog ---- */
 
-/* Both handles share one track, so the upper one is layered above and only
-   the thumbs stay clickable. */
-.range input[type="range"] {
-    accent-color: var(--accent);
+/* Both handles share one track, so the inputs are layered on top of each
+   other and only the thumbs stay clickable. */
+.range {
+    position: relative;
+    display: block;
+    height: 30px;
 }
 
-.range input[type="range"]:focus-visible {
-    outline: 3px solid var(--accent);
-    outline-offset: 4px;
+.range .track,
+.range .fill {
+    position: absolute;
+    top: 13px;
+    height: 4px;
+    border-radius: 2px;
 }
+
+.range .track {
+    display: block;
+    left: 0;
+    right: 0;
+    background: var(--surface-raised);
+}
+
+.range .fill { background: var(--accent); }
+
+.range input[type="range"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 30px;
+    margin: 0;
+    background: none;
+    pointer-events: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.range input[type="range"]:focus { outline: none; }
+
+.range input[type="range"]::-moz-range-track { background: none; }
+
+.range input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    pointer-events: auto;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #1f2329;
+    cursor: grab;
+}
+
+.range input[type="range"]::-moz-range-thumb {
+    pointer-events: auto;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #1f2329;
+    cursor: grab;
+}
+
+/* The overlaid inputs hide the normal focus ring, so the focused thumb glows. */
+.range input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #e07bff66; }
+.range input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #e07bff66; }
 
 .vals {
     font-variant-numeric: tabular-nums;
@@ -101,6 +156,29 @@
 /* The count on the button and the chips beside it answer the same question
    from two directions: how many, and which ones. */
 .fbtn[aria-expanded="true"] { border-color: var(--accent); }
+
+.fbtn { gap: 0.55rem; }
+.fbtn.on { border-color: var(--accent); color: var(--accent); }
+
+.fbtn .badge {
+    padding: 1px 8px;
+    color: #1f2329;
+    background: var(--accent);
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.chip { display: inline-flex; align-items: center; gap: 0.45rem; }
+
+.chip-remove {
+    color: var(--muted);
+    text-decoration: none;
+    line-height: 1;
+}
+
+.chip-remove:hover,
+.chip-remove:focus-visible { color: var(--accent); }
 
 .chip {
     font-variant-numeric: tabular-nums;

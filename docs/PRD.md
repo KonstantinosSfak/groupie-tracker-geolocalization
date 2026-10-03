@@ -325,9 +325,9 @@ The invariant is:
 > The HTTP listener never starts unless templates are valid and a complete
 > initial snapshot has been constructed successfully.
 
-The Phase 0 development preview serves a deterministic fixture catalogue
-before the production API loader exists. The production startup invariant
-applies when the loader replaces that preview in Phase 2.
+The Phase 0 development preview served a deterministic fixture catalogue
+before the production API loader existed. Since Phase 2 (2026-10-03) the
+server always starts from the API loader, and this invariant applies.
 
 After publication, the snapshot is read-only. `net/http` serves requests
 concurrently, but the initial release has no background refresh, cache writes,
@@ -728,6 +728,11 @@ operation contract before all concrete operations are merged.
 Spiros integrates the two API operations, completes snapshot construction,
 wires dependencies and routes, verifies cancellation and failure behavior, and
 runs the race detector. This creates the baseline for vertical feature work.
+
+Status (2026-10-03): done. `groupie.LoadCatalogue` runs both operations
+concurrently, cancels on the first failure, joins by ID, and returns an
+immutable `Catalogue`; `web.NewHandler` registers every route behind the
+middleware chain; `main.go` adds signal handling and graceful shutdown.
 
 ### 16.4 Phase 3 — Vertical feature work
 

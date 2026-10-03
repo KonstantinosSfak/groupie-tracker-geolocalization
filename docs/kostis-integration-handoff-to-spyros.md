@@ -1,5 +1,12 @@
 # Kostis → Spiros: Task 02 integration handoff
 
+> **Status (2026-10-03): integrated.** `web.NewHandler` registers the artist
+> handler (both `/artists` and `/artists/` so the mux never redirects), renders
+> HTML 404/405 through `renderClientError`, and applies logging → security →
+> recovery → router. `groupie.LoadCatalogue` uses `fetchRelations` with the
+> shared startup context, and `main.go` no longer uses a fixture. The text below
+> is the original handoff, kept for reference.
+
 Reviewed checkpoint: `4a43efe` on `kostis`, 2026-09-28.
 
 The relation operation, artist handler, error rendering, and three middleware components are implemented and tested directly. Production startup and central route registration are still pending. This note describes the existing code; it does not change the frozen [API](api-contract.md) or [template](template-contract.md) contracts.

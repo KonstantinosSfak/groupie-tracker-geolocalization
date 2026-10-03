@@ -72,6 +72,6 @@ perform no blocking I/O.
 
 The synthetic collection fixtures in [`testdata/`](../testdata/README.md)
 cover catalogue cards, detail concerts, search/filter variation, an artist
-with no concerts, duplicate IDs, and an invalid concert date. The Phase 0
-server serves a separate temporary home-page fixture until production
-startup loading is integrated.
+with no concerts, duplicate IDs, and an invalid concert date. The server
+itself always starts from the live API through `groupie.LoadCatalogue`; it
+no longer serves a fixture catalogue.
