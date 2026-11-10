@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	apiBaseURL      = "https://groupietrackers.herokuapp.com/api"
+	apiBaseURL      = "https://groupietrackers.01edu.ai/api"
 	clientTimeout   = 10 * time.Second // per API request
 	startupTimeout  = 15 * time.Second // whole catalogue load
 	shutdownTimeout = 10 * time.Second // in-flight requests on Ctrl-C

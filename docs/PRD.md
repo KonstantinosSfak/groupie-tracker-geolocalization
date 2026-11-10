@@ -93,7 +93,7 @@ obtain fresh API data.
 
 Base URL:
 
-`https://groupietrackers.herokuapp.com/api`
+`https://groupietrackers.01edu.ai/api`
 
 Required collection resources:
 
