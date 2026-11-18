@@ -92,7 +92,17 @@ All new rules go in `web/static/css/artist.css` (yours); `common.css` and `base.
 - **Nominatim policy:** "an absolute maximum of 1 request per second" for the whole app; identifying `User-Agent` ("stock User-Agents as set by http libraries will not do"); "Results must be cached on your side"; repeating the same query can get a client blocked; smaller one-time bulk tasks "may be permissible" single-threaded from one machine; no autocomplete; no grid/town-list crawling. Our warm-up (≈190 names once, serial, cached in `geocache.json`) fits; never add search-as-you-type over it.
 - **OSM tile policy:** URL exactly `https://tile.openstreetmap.org/{z}/{x}/{y}.png`; "Do not set a restrictive Referrer-Policy that prevents the Referer header being sent" (violators "may be blocked without notice"); attribution clearly on the map, not hidden; no prefetching beyond the viewport. Sources: operations.osmfoundation.org/policies/nominatim and /policies/tiles.
 - **Referrer change (D11):** `strict-origin-when-cross-origin` = the browser default. Other sites get only `http://localhost:8080`. No effect on the Groupie API or Nominatim (called from Go, which ignores this header) or on our own routes.
-- **Leaflet:** current release on cdnjs is 1.9.4.
+- **Leaflet:** current release on cdnjs is 1.9.4. Integrity hashes (cdnjs API, 2026-11-18), used with `crossorigin="anonymous"` in `artist.html`:
+  - `https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css` → `sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w==`
+  - `https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js` → `sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg==`
+  - A hash belongs to one exact file: changing the version means fetching new hashes, or the browser blocks Leaflet (status `The map could not be loaded.`).
+  - **`crossorigin="anonymous"` is required on every tag that has `integrity`.** The files come from another site (cdnjs), and the browser checks a cross-site file's hash only when it is fetched in CORS mode; without `crossorigin`, it blocks the file and Leaflet never loads. `anonymous` = no cookies sent to cdnjs.
+    ```html
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" integrity="sha512-Zcn6…3w==" crossorigin="anonymous">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js" integrity="sha512-BwHf…qg==" crossorigin="anonymous" defer></script>
+    ```
+    (`…` = the full hashes above.)
+- **Nominatim response (live, 2026-11-18):** array of objects; `lat`/`lon` are strings (`"49.9995205"`); many other fields (ignored); no match → `[]`. Mainz is at 49.9995, 8.2736 (the subject's `49,59380 8,15052` is only a format example).
 
 ## Open Questions
 Decided by you (2026-11-18): **D1** Nominatim + Leaflet, no API key. **D2** background warm-up + `geocache.json` + visitor priority. **D3** retry with the place alone. **D4** Toronto/Montreal: use the geocoder's result. **D5** styled pins, one colour per leg, midpoint arrows, legend. **D6** zoom: auto-fit, wheel after click, click a card to fly there. **D7** the map matches the existing site design. **D8** the existing "Every stop" cards are the list; pins use their numbers. **D9** Tour map after Every stop. **D10** leg colours from a fixed palette, never the same twice in a row. **D11** `Referrer-Policy: strict-origin-when-cross-origin`. **D12** Leaflet 1.9.4 from cdnjs with integrity. **D13** team docs (`PRD.md`, `template-contract.md`) left untouched; conflicts recorded here. **D14** `.gitignore` gets `geocache.json`; `CLAUDE.md` stays tracked. **D15** hover label with the location name; popup starts with `Stop <n>`.
