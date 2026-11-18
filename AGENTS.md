@@ -55,6 +55,8 @@ go test ./... && go test -race ./... && go vet ./... && gofmt -l .
 ## Geolocalization
 Docs (source of truth): `docs/geolocalization/` — [prd](docs/geolocalization/prd.md), [architecture](docs/geolocalization/architecture.md), [workflow](docs/geolocalization/workflow.md), [notes](docs/geolocalization/notes.md), [golden_tests](docs/geolocalization/golden_tests.md).
 
+**Progress:** at the start of every session, read [`docs/geolocalization/progress.md`](docs/geolocalization/progress.md) and continue from its **Now** section. When a step finishes or I say I'm stopping, update **Now**, add a **Done** line, and remind me to commit and push.
+
 **Goal (Subject):** geocode each concert location of an artist and show it as a marker on a map. **Bonus (Audit):** connect markers with lines in date order.
 
 **Contract**
