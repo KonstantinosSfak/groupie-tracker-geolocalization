@@ -51,3 +51,25 @@ Shared design and data contracts are in [the PRD](docs/PRD.md),
 [the template contract](docs/template-contract.md). Spiros confirmed Kostis
 and Aris's approval on 2026-09-19; shared contracts are frozen for feature work.
 The `ActiveFilters` template change was reviewed and approved on 2026-10-03.
+
+## Geolocalization
+
+Each artist page has a **Tour map**. The server turns every concert location
+into coordinates with OpenStreetMap's Nominatim geocoder (at most one request
+per second; if `place, country` finds nothing it retries `place`). At startup a
+background warm-up geocodes all locations once and saves them to
+`geocache.json`, so later starts are instant; visitors' locations go first.
+The browser (Leaflet) shows a pin per location and one coloured arrow per move
+between concerts, in date order, with a legend and zoom. Pins carry the same
+numbers as the "Every stop" cards; clicking a card jumps to its pin.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/geocode?location=<key>` | JSON coordinates for one known concert location |
+
+Try it: search "Queen" on `/` and open the card. Delete `geocache.json` to
+watch the geocoding happen again (about 3–4 minutes in the background).
+Needs internet for geocoding and map tiles; tests never call Nominatim.
+Details: [PRD](docs/geolocalization/prd.md), [tests](docs/geolocalization/golden_tests.md).
+
+> Written before implementation — verify commands and output once the program works.
