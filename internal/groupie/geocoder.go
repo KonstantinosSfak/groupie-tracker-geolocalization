@@ -1,8 +1,14 @@
 package groupie
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -66,4 +72,83 @@ func NewGeocoder(cfg GeocoderConfig, cached map[string]Coordinates) (*Geocoder, 
 	}
 
 	return &Geocoder{cfg: cfg, found: found}, nil
+}
+
+// nominatimResult is one element of Nominatim's jsonv2 search array. lat and
+// lon arrive as JSON strings, so they are parsed and range-checked in search;
+// every other field of the response is ignored.
+type nominatimResult struct {
+	Lat string `json:"lat"`
+	Lon string `json:"lon"`
+}
+
+// search sends exactly one geocoding request for query and returns the first
+// result. An empty array means the service answered with no match and returns
+// ErrLocationNotFound; every other failure (transport, non-2xx status, bad
+// JSON, unparsable or out-of-range lat/lon) returns a different error, so the
+// caller retries only on a real "not found" and never on an upstream problem.
+func (g *Geocoder) search(ctx context.Context, query string) (Coordinates, error) {
+	params := url.Values{}
+	params.Set("q", query)
+	params.Set("format", "jsonv2")
+	params.Set("limit", "1")
+	endpoint := g.cfg.BaseURL + "/search?" + params.Encode()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+
+	if err != nil {
+		return Coordinates{}, fmt.Errorf("geocoder: unable to create request: %w", err)
+	}
+
+	req.Header.Set("User-Agent", g.cfg.UserAgent)
+
+	resp, err := g.cfg.Client.Do(req)
+
+	if err != nil {
+		return Coordinates{}, fmt.Errorf("geocoder: could not execute the request: %w", err)
+	}
+
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return Coordinates{}, fmt.Errorf("geocoder: unexpected HTTP status %d", resp.StatusCode)
+	}
+
+	var results []nominatimResult
+
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return Coordinates{}, fmt.Errorf("geocoder: unable to read body: %w", err)
+	}
+
+	err = json.Unmarshal(data, &results)
+	if err != nil {
+		return Coordinates{}, fmt.Errorf("geocoder: unable to unmarshal JSON: %w", err)
+	}
+
+	if len(results) == 0 {
+		return Coordinates{}, ErrLocationNotFound
+	}
+	lat, err := strconv.ParseFloat(results[0].Lat, 64)
+
+	if err != nil {
+		return Coordinates{}, fmt.Errorf("geocoder: invalid lat %q: %w", results[0].Lat, err)
+	}
+
+	// Written as "inside the range" so NaN (every comparison false) is rejected.
+	if !(lat >= -90 && lat <= 90) {
+		return Coordinates{}, fmt.Errorf("geocoder: lat %v out of range", lat)
+	}
+
+	lon, err := strconv.ParseFloat(results[0].Lon, 64)
+
+	if err != nil {
+		return Coordinates{}, fmt.Errorf("geocoder: invalid lon %q: %w", results[0].Lon, err)
+	}
+
+	if !(lon >= -180 && lon <= 180) {
+		return Coordinates{}, fmt.Errorf("geocoder: lon %v out of range", lon)
+	}
+
+	return Coordinates{Lat: lat, Lon: lon}, nil
 }

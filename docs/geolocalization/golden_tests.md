@@ -84,7 +84,7 @@ Expected `#tour-legs` rows, in order (`<n>. <Place> → <Place>`):
 | Policy | G-U4 | Both queries return `[]` | `errors.Is(err, ErrLocationNotFound)`; hit count `2` | same |
 | Extra | G-U5 | First query status `500` | non-nil error, not `ErrLocationNotFound`; hit count `1` (no retry) | same |
 | Extra | G-U6 | Body `not json` | non-nil error | same |
-| Extra | G-U7 | `[{"lat":"abc","lon":"8.1"}]`; `[{"lat":"91","lon":"8.1"}]`; `[{"lat":"0","lon":"181"}]` | non-nil error each | same |
+| Extra | G-U7 | `[{"lat":"abc","lon":"8.1"}]`; `[{"lat":"91","lon":"8.1"}]`; `[{"lat":"0","lon":"181"}]`; `[{"lat":"NaN","lon":"8.1"}]` (ParseFloat accepts it; every NaN comparison is false) | non-nil error each | same |
 | Policy | G-U8 | Same key twice | hit count `1`; equal results | same |
 | Policy | G-U9 | Not-found key twice | second call `ErrLocationNotFound` with hit count still `2` | same |
 | Policy | G-U10 | Same key: first `500`, then `200` | first error, second success; hit count `2` | same |

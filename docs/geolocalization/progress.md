@@ -4,9 +4,10 @@ Read this first in every session. Update **Now** when a step finishes or when st
 
 ## Now
 - Step: 4 — `search`: one request ([workflow.md](workflow.md))
-- Status: step 3 done; no step 4 code written yet. `Geocoder` holds only `cfg` and `found`; later fields (`slot`, `last`, `visitors`, `mu`, `missing`, `saveMu`) are added in the steps that need them
-- Next action: write the G-U1 test with an `httptest.Server` fake (returns the subject's Mainz numbers), then `search`
-- Thinking about: (1) how a test checks the request's `q`, `format`, `limit` and `User-Agent` without the real Nominatim; (2) why lat/lon arrive as strings and what `strconv.ParseFloat` + a range check protect against; (3) why `[]` is `ErrLocationNotFound` but a `500` is not
+- Status: `search` fully written (URL via `url.Values`, request + `User-Agent`, status check, decode into `[]nominatimResult`, `[]` → `ErrLocationNotFound`, `ParseFloat` + "inside the range" check so NaN is rejected). `TestSearchReturnsCoordinates` (G-U1 result + G-U2 request) passes. Error-path tests not written yet
+- Decision (2026-11-23): option (α) — step 4 tests call `g.search` directly; G-U1 moves to `Locate` in step 5. G-U7 gained a `NaN` case in golden_tests.md
+- Next action: one table test for the failure paths — `[]` → `ErrLocationNotFound`; G-U5 `500` → error, not `ErrLocationNotFound`, hit count 1; G-U6 `not json`; G-U7 `abc` / `91` / `181` / `NaN`. Then step 4 is done
+- Small tidy-up: remove the blank line between the NaN comment and its `if` in `search`
 - Checks at last stop: `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...` all green
 - Branch: `geolocalization` (tracks `origin/geolocalization`)
 
