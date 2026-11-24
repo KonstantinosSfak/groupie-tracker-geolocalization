@@ -306,3 +306,31 @@ func TestLocateCachesFoundResult(t *testing.T) {
 		t.Errorf("server hits = %d, want 1", hits.Load())
 	}
 }
+
+// G-U9: locating a not-found key twice sends no request the second time and returns ErrLocationNotFound both times.
+func TestLocateCachesNotFound(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, `[]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // no rate-limit wait in tests
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	_, err1 := g.Locate(context.Background(), "mainz-germany")
+	_, err2 := g.Locate(context.Background(), "mainz-germany")
+
+	if !errors.Is(err1, ErrLocationNotFound) || !errors.Is(err2, ErrLocationNotFound) {
+		t.Fatalf("Locate() errors = %v, %v; want ErrLocationNotFound", err1, err2)
+	}
+	if hits.Load() != 2 {
+		t.Errorf("server hits = %d, want 2", hits.Load())
+	}
+}

@@ -46,8 +46,9 @@ var ErrLocationNotFound = errors.New("location not found")
 type Geocoder struct {
 	cfg GeocoderConfig
 
-	mu    sync.RWMutex           // guards found
-	found map[string]Coordinates // own copy; never shared with the caller
+	mu      sync.RWMutex           // guards found and missing
+	found   map[string]Coordinates // own copy; never shared with the caller
+	missing map[string]bool        // keys with no match this run; never saved to the cache file
 }
 
 // NewGeocoder validates cfg and returns a Geocoder preloaded with cached.
@@ -69,12 +70,13 @@ func NewGeocoder(cfg GeocoderConfig, cached map[string]Coordinates) (*Geocoder, 
 	}
 
 	found := make(map[string]Coordinates)
+	missing := make(map[string]bool)
 
 	for key, value := range cached {
 		found[key] = value
 	}
 
-	return &Geocoder{cfg: cfg, found: found}, nil
+	return &Geocoder{cfg: cfg, found: found, missing: missing}, nil
 }
 
 // nominatimResult is one element of Nominatim's jsonv2 search array. lat and
@@ -180,16 +182,23 @@ func geocodeQueries(key string) []string {
 // no match.
 //
 // A found result is remembered under key, so a later call for the same key
-// returns it without a request. Errors are never remembered, so a key that
-// failed is tried again on the next call. The lock is never held during a
+// returns it without a request. A key where every query had no match is
+// remembered as missing for this run, so it also costs no further requests.
+// Any other failure (status, transport, bad body) is never remembered, so the
+// key is tried again on the next call. The lock is never held during a
 // request, so a slow lookup does not block cached ones.
 func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
 	g.mu.RLock()
 	c, ok := g.found[key]
+	notFound := g.missing[key]
 	g.mu.RUnlock()
 
 	if ok {
 		return c, nil
+	}
+
+	if notFound {
+		return Coordinates{}, ErrLocationNotFound
 	}
 
 	for _, query := range geocodeQueries(key) {
@@ -204,5 +213,9 @@ func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) 
 			return Coordinates{}, err
 		}
 	}
+	g.mu.Lock()
+	g.missing[key] = true
+	g.mu.Unlock()
+
 	return Coordinates{}, ErrLocationNotFound
 }
