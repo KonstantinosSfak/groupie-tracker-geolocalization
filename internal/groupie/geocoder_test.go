@@ -2,6 +2,7 @@ package groupie
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -96,5 +97,56 @@ func TestSearchReturnsCoordinates(t *testing.T) {
 
 	if gotUserAgent != cfg.UserAgent {
 		t.Errorf("User-Agent = %q, want %q", gotUserAgent, cfg.UserAgent)
+	}
+}
+
+// TestSearchFailures covers G-U5…G-U7 and the empty array: every bad answer
+// is an error, only [] is ErrLocationNotFound, and search never sends a
+// second request on its own (retries belong to Locate).
+func TestSearchFailures(t *testing.T) {
+	tests := []struct {
+		name         string
+		status       int
+		body         string
+		wantNotFound bool
+	}{
+		{name: "empty array", status: http.StatusOK, body: `[]`, wantNotFound: true},
+		{name: "server error", status: http.StatusInternalServerError, body: ``, wantNotFound: false},
+		{name: "not json", status: http.StatusOK, body: `not json`, wantNotFound: false},
+		{name: "lat is letters", status: http.StatusOK, body: `[{"lat":"abc","lon":"8.1"}]`, wantNotFound: false},
+		{name: "lat out of bounds", status: http.StatusOK, body: `[{"lat":"91","lon":"8.1"}]`, wantNotFound: false},
+		{name: "lon out of bounds", status: http.StatusOK, body: `[{"lat":"0","lon":"181"}]`, wantNotFound: false},
+		{name: "lat is not a number", status: http.StatusOK, body: `[{"lat":"NaN","lon":"8.1"}]`, wantNotFound: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			hits := 0
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				hits++
+				w.WriteHeader(tt.status)
+				io.WriteString(w, tt.body)
+			}))
+			defer server.Close()
+			cfg := validGeocoderConfig()
+			cfg.BaseURL = server.URL
+			cfg.Client = server.Client()
+			cfg.MinInterval = 0
+			g, err := NewGeocoder(cfg, nil)
+
+			if err != nil {
+				t.Fatalf("NewGeocoder() error = %v", err)
+			}
+			_, err = g.search(context.Background(), "mainz, germany")
+
+			if err == nil {
+				t.Fatalf("search() error = nil, want an error")
+			}
+			if errors.Is(err, ErrLocationNotFound) != tt.wantNotFound {
+				t.Errorf("errors.Is(err, ErrLocationNotFound) = %v, want %v", errors.Is(err, ErrLocationNotFound), tt.wantNotFound)
+			}
+			if hits != 1 {
+				t.Errorf("server hits = %d, want 1", hits)
+			}
+		})
 	}
 }
