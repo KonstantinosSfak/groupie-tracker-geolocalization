@@ -152,3 +152,38 @@ func (g *Geocoder) search(ctx context.Context, query string) (Coordinates, error
 
 	return Coordinates{Lat: lat, Lon: lon}, nil
 }
+
+// geocodeQueries turns a catalogue key into the queries Locate tries in order:
+// "place, country" first, then the place alone (D3) for when the specific
+// form has no match. A key without a country yields one query, because a
+// second identical query would only spend another rate-limited request.
+func geocodeQueries(key string) []string {
+	place, country := splitLocationKey(key)
+	place = spaced(place)
+	country = spaced(country)
+
+	if country == "" {
+		return []string{place}
+	}
+
+	return []string{place + ", " + country, place}
+}
+
+// Locate returns the coordinates of a catalogue location key such as
+// "los_angeles-usa". It tries the queries from geocodeQueries in order and
+// moves to the next one only when the service says "no match"; any other
+// failure is returned unchanged at once, so an upstream outage is never
+// reported as ErrLocationNotFound. ErrLocationNotFound means every query had
+// no match.
+func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
+	for _, query := range geocodeQueries(key) {
+		coords, err := g.search(ctx, query)
+		if err == nil {
+			return coords, nil
+		}
+		if !errors.Is(err, ErrLocationNotFound) {
+			return Coordinates{}, err
+		}
+	}
+	return Coordinates{}, ErrLocationNotFound
+}

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 	"time"
 )
@@ -146,6 +147,127 @@ func TestSearchFailures(t *testing.T) {
 			}
 			if hits != 1 {
 				t.Errorf("server hits = %d, want 1", hits)
+			}
+		})
+	}
+}
+
+func TestGeocodeQueries(t *testing.T) {
+	tests := []struct {
+		key  string
+		want []string
+	}{
+		{key: "los_angeles-usa", want: []string{"los angeles, usa", "los angeles"}},
+		{key: "mainz", want: []string{"mainz"}},
+		{key: "penrose-new_zealand", want: []string{"penrose, new zealand", "penrose"}},
+		{key: "florence-italy", want: []string{"florence, italy", "florence"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			got := geocodeQueries(tt.key)
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("geocodeQueries(%q) = %q, want %q", tt.key, got, tt.want)
+			}
+		})
+	}
+}
+
+// fakeReply is what the fake geocoding server sends for one query.
+type fakeReply struct {
+	status int
+	body   string
+}
+
+func TestLocate(t *testing.T) {
+	mainz := `[{"lat":"49.59380","lon":"8.15052"}]`
+
+	tests := []struct {
+		name         string
+		key          string
+		replies      map[string]fakeReply // by q; a missing q gets 200 []
+		wantQueries  []string             // order and count of requests
+		want         Coordinates
+		wantErr      bool
+		wantNotFound bool
+	}{
+		{
+			name:        "G-U1 found on first query",
+			key:         "mainz-germany",
+			replies:     map[string]fakeReply{"mainz, germany": {http.StatusOK, mainz}},
+			wantQueries: []string{"mainz, germany"},
+			want:        Coordinates{Lat: 49.5938, Lon: 8.15052},
+		},
+		{
+			name:        "G-U3 retry with the place alone",
+			key:         "penrose-new_zealand",
+			replies:     map[string]fakeReply{"penrose": {http.StatusOK, `[{"lat":"-36.9","lon":"174.8"}]`}},
+			wantQueries: []string{"penrose, new zealand", "penrose"},
+			want:        Coordinates{Lat: -36.9, Lon: 174.8},
+		},
+		{
+			name:         "G-U4 both queries empty",
+			key:          "penrose-new_zealand",
+			replies:      nil,
+			wantQueries:  []string{"penrose, new zealand", "penrose"},
+			wantErr:      true,
+			wantNotFound: true,
+		},
+		{
+			name:         "G-U15 place without country",
+			key:          "mainz",
+			replies:      nil,
+			wantQueries:  []string{"mainz"},
+			wantErr:      true,
+			wantNotFound: true,
+		},
+		{
+			name:         "G-U5 server error stops the retry",
+			key:          "penrose-new_zealand",
+			replies:      map[string]fakeReply{"penrose, new zealand": {http.StatusInternalServerError, ``}},
+			wantQueries:  []string{"penrose, new zealand"},
+			wantErr:      true,
+			wantNotFound: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var queries []string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				q := r.URL.Query().Get("q")
+				queries = append(queries, q)
+				reply, ok := tt.replies[q]
+				if !ok {
+					reply = fakeReply{http.StatusOK, `[]`}
+				}
+				w.WriteHeader(reply.status)
+				io.WriteString(w, reply.body)
+			}))
+			defer server.Close()
+
+			cfg := validGeocoderConfig()
+			cfg.BaseURL = server.URL
+			cfg.Client = server.Client()
+			cfg.MinInterval = 0
+			g, err := NewGeocoder(cfg, nil)
+			if err != nil {
+				t.Fatalf("NewGeocoder() error = %v", err)
+			}
+
+			got, err := g.Locate(context.Background(), tt.key)
+
+			if !slices.Equal(queries, tt.wantQueries) {
+				t.Errorf("queries = %q, want %q", queries, tt.wantQueries)
+			}
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("Locate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if errors.Is(err, ErrLocationNotFound) != tt.wantNotFound {
+				t.Errorf("errors.Is(err, ErrLocationNotFound) = %v, want %v", errors.Is(err, ErrLocationNotFound), tt.wantNotFound)
+			}
+			if !tt.wantErr && got != tt.want {
+				t.Errorf("Locate() = %v, want %v", got, tt.want)
 			}
 		})
 	}
