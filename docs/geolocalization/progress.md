@@ -4,8 +4,9 @@ Read this first in every session. Update **Now** when a step finishes or when st
 
 ## Now
 - Step: 6 — found/missing cache (RWMutex), slot + ≥ `MinInterval` gap, context cancel while waiting ([workflow.md](workflow.md))
-- Status: step 5 done; no step 6 code yet. `Locate` is still the plain retry loop (no cache, no rate limit); the shared private `locate(ctx, key, visitor bool)` comes with the warm-up in step 8
-- Next action: read G-U8…G-U13 in golden_tests.md; start with the found cache (second `Locate` of the same key → no request)
+- Status: 6a found cache done (`779cf28`): `mu sync.RWMutex` above `found`; `Locate` reads `found[key]` once before the loop (`RLock`), writes on success only (`Lock`), no lock held during `search`; `TestLocateCachesFoundResult` (G-U8) red first (2 hits) then green (1 hit); `TestSearchFailures` counter switched to `atomic.Int32`. No missing cache, slot or gap yet; the shared private `locate(ctx, key, visitor bool)` comes with the warm-up in step 8
+- Next action: 6b missing cache, G-U9 (not-found key twice → second call `ErrLocationNotFound`, hit count still `2`). Write the test first and see it fail; add `missing map[string]bool` under `mu`; write it at the line after the loop (reached only when every query had no match); update the "Errors are never remembered" sentence in `Locate`'s doc comment. Then G-U10 (`500` then `200` → 2 hits) should pass without new code
+- Thinking about: why the after-loop line is reached only on "every query not found" (A = success, B = other error, C = all not found); why G-U8's two calls are sequential, so the locks only matter from G-U13 on
 - Checks at last stop: `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...` all green
 - Branch: `geolocalization` (tracks `origin/geolocalization`)
 
