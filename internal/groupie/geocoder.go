@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"sync"
 	"time"
 )
 
@@ -43,7 +44,9 @@ var ErrLocationNotFound = errors.New("location not found")
 // Geocoder turns catalogue location keys into Coordinates. Create it with
 // NewGeocoder; the zero value is not usable.
 type Geocoder struct {
-	cfg   GeocoderConfig
+	cfg GeocoderConfig
+
+	mu    sync.RWMutex           // guards found
 	found map[string]Coordinates // own copy; never shared with the caller
 }
 
@@ -175,10 +178,26 @@ func geocodeQueries(key string) []string {
 // failure is returned unchanged at once, so an upstream outage is never
 // reported as ErrLocationNotFound. ErrLocationNotFound means every query had
 // no match.
+//
+// A found result is remembered under key, so a later call for the same key
+// returns it without a request. Errors are never remembered, so a key that
+// failed is tried again on the next call. The lock is never held during a
+// request, so a slow lookup does not block cached ones.
 func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
+	g.mu.RLock()
+	c, ok := g.found[key]
+	g.mu.RUnlock()
+
+	if ok {
+		return c, nil
+	}
+
 	for _, query := range geocodeQueries(key) {
 		coords, err := g.search(ctx, query)
 		if err == nil {
+			g.mu.Lock()
+			g.found[key] = coords
+			g.mu.Unlock()
 			return coords, nil
 		}
 		if !errors.Is(err, ErrLocationNotFound) {

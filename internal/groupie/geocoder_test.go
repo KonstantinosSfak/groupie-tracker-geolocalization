@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -121,9 +122,10 @@ func TestSearchFailures(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			hits := 0
+			var hits atomic.Int32
+
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				hits++
+				hits.Add(1)
 				w.WriteHeader(tt.status)
 				io.WriteString(w, tt.body)
 			}))
@@ -145,8 +147,8 @@ func TestSearchFailures(t *testing.T) {
 			if errors.Is(err, ErrLocationNotFound) != tt.wantNotFound {
 				t.Errorf("errors.Is(err, ErrLocationNotFound) = %v, want %v", errors.Is(err, ErrLocationNotFound), tt.wantNotFound)
 			}
-			if hits != 1 {
-				t.Errorf("server hits = %d, want 1", hits)
+			if hits.Load() != 1 {
+				t.Errorf("server hits = %d, want 1", hits.Load())
 			}
 		})
 	}
@@ -270,5 +272,37 @@ func TestLocate(t *testing.T) {
 				t.Errorf("Locate() = %v, want %v", got, tt.want)
 			}
 		})
+	}
+}
+
+// G-U8: locating the same key twice sends one request and returns equal results.
+func TestLocateCachesFoundResult(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // no rate-limit wait in tests
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	first, err1 := g.Locate(context.Background(), "mainz-germany")
+	second, err2 := g.Locate(context.Background(), "mainz-germany")
+
+	if err1 != nil || err2 != nil {
+		t.Fatalf("Locate() errors = %v, %v; want nil, nil", err1, err2)
+	}
+	if first != second {
+		t.Errorf("second Locate() = %v, want %v", second, first)
+	}
+
+	if hits.Load() != 1 {
+		t.Errorf("server hits = %d, want 1", hits.Load())
 	}
 }
