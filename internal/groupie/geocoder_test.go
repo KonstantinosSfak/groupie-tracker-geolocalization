@@ -411,3 +411,43 @@ func TestLocateWaitsMinInterval(t *testing.T) {
 		t.Errorf("times[1].Sub(times[0]) = %v, want >= %v", times[1].Sub(times[0]), cfg.MinInterval)
 	}
 }
+
+// G-U12: a canceled context stops the wait for the gap; no request is sent.
+func TestLocateStopsWaitingWhenCanceled(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 2 * time.Second // long gap, so the second Locate has to wait
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	_, err1 := g.Locate(context.Background(), "mainz-germany")
+
+	if err1 != nil {
+		t.Fatalf("Locate() errors = %v, want nil", err1)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // the visitor leaves before the second call even starts
+	start := time.Now()
+	_, err2 := g.Locate(ctx, "berlin-germany")
+	elapsed := time.Since(start)
+
+	if !errors.Is(err2, context.Canceled) {
+		t.Errorf("error = %v, want context.Canceled", err2)
+	}
+
+	if hits.Load() != 1 {
+		t.Errorf("server hits = %d, want 1", hits.Load())
+	}
+	if elapsed >= cfg.MinInterval/2 {
+		t.Errorf("Locate() took %v, want < %v", elapsed, cfg.MinInterval/2)
+	}
+}

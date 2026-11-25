@@ -95,12 +95,22 @@ type nominatimResult struct {
 // JSON, unparsable or out-of-range lat/lon) returns a different error, so the
 // caller retries only on a real "not found" and never on an upstream problem.
 func (g *Geocoder) search(ctx context.Context, query string) (Coordinates, error) {
-	g.slot <- struct{}{}
+	select {
+	case g.slot <- struct{}{}:
+		// the booth was free first → we're inside now
+	case <-ctx.Done():
+		// the visitor left first → give up
+		return Coordinates{}, ctx.Err()
+	}
 	defer func() { <-g.slot }()
 	wait := g.cfg.MinInterval - time.Since(g.last)
 
 	if wait > 0 {
-		time.Sleep(wait)
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+			return Coordinates{}, ctx.Err()
+		}
 	}
 
 	params := url.Values{}
