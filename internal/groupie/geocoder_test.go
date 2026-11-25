@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -370,5 +371,43 @@ func TestLocateDoesNotCacheUpstreamError(t *testing.T) {
 	}
 	if hits.Load() != 2 {
 		t.Errorf("server hits = %d, want 2", hits.Load())
+	}
+}
+
+// G-U11: two different keys; the second request reaches the server at least MinInterval after the first.
+func TestLocateWaitsMinInterval(t *testing.T) {
+	var mu sync.Mutex
+	var times []time.Time
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		times = append(times, time.Now())
+		mu.Unlock()
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 50 * time.Millisecond // small gap so the test stays fast
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	_, err1 := g.Locate(context.Background(), "mainz-germany")
+	_, err2 := g.Locate(context.Background(), "berlin-germany")
+
+	if err1 != nil || err2 != nil {
+		t.Fatalf("Locate() errors = %v, %v; want nil, nil", err1, err2)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+
+	if len(times) != 2 {
+		t.Fatalf("len(times) = %v; want 2", len(times))
+	}
+	if times[1].Sub(times[0]) < cfg.MinInterval {
+		t.Errorf("times[1].Sub(times[0]) = %v, want >= %v", times[1].Sub(times[0]), cfg.MinInterval)
 	}
 }

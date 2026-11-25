@@ -44,7 +44,9 @@ var ErrLocationNotFound = errors.New("location not found")
 // Geocoder turns catalogue location keys into Coordinates. Create it with
 // NewGeocoder; the zero value is not usable.
 type Geocoder struct {
-	cfg GeocoderConfig
+	cfg  GeocoderConfig
+	slot chan struct{} // capacity 1: one outbound call at a time
+	last time.Time     // time of last call; only touched while holding slot
 
 	mu      sync.RWMutex           // guards found and missing
 	found   map[string]Coordinates // own copy; never shared with the caller
@@ -68,7 +70,7 @@ func NewGeocoder(cfg GeocoderConfig, cached map[string]Coordinates) (*Geocoder, 
 	if cfg.MinInterval < 0 {
 		return nil, errors.New("geocoder: negative interval")
 	}
-
+	slot := make(chan struct{}, 1)
 	found := make(map[string]Coordinates)
 	missing := make(map[string]bool)
 
@@ -76,7 +78,7 @@ func NewGeocoder(cfg GeocoderConfig, cached map[string]Coordinates) (*Geocoder, 
 		found[key] = value
 	}
 
-	return &Geocoder{cfg: cfg, found: found, missing: missing}, nil
+	return &Geocoder{cfg: cfg, found: found, missing: missing, slot: slot}, nil
 }
 
 // nominatimResult is one element of Nominatim's jsonv2 search array. lat and
@@ -93,6 +95,14 @@ type nominatimResult struct {
 // JSON, unparsable or out-of-range lat/lon) returns a different error, so the
 // caller retries only on a real "not found" and never on an upstream problem.
 func (g *Geocoder) search(ctx context.Context, query string) (Coordinates, error) {
+	g.slot <- struct{}{}
+	defer func() { <-g.slot }()
+	wait := g.cfg.MinInterval - time.Since(g.last)
+
+	if wait > 0 {
+		time.Sleep(wait)
+	}
+
 	params := url.Values{}
 	params.Set("q", query)
 	params.Set("format", "jsonv2")
@@ -108,6 +118,7 @@ func (g *Geocoder) search(ctx context.Context, query string) (Coordinates, error
 	req.Header.Set("User-Agent", g.cfg.UserAgent)
 
 	resp, err := g.cfg.Client.Do(req)
+	g.last = time.Now() // set before the error check: a failed request still counts against the rate limit
 
 	if err != nil {
 		return Coordinates{}, fmt.Errorf("geocoder: could not execute the request: %w", err)
