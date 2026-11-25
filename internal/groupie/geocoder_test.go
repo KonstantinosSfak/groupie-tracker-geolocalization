@@ -334,3 +334,41 @@ func TestLocateCachesNotFound(t *testing.T) {
 		t.Errorf("server hits = %d, want 2", hits.Load())
 	}
 }
+
+// G-U10: an upstream failure is not remembered; the next Locate of the same key asks again and succeeds.
+func TestLocateDoesNotCacheUpstreamError(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) == 1 {
+			w.WriteHeader(http.StatusInternalServerError) // short outage on the first request only
+			return
+		}
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // no rate-limit wait in tests
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	_, err1 := g.Locate(context.Background(), "mainz-germany")
+	second, err2 := g.Locate(context.Background(), "mainz-germany")
+
+	if err1 == nil || errors.Is(err1, ErrLocationNotFound) {
+		t.Fatalf("first Locate() error = %v, want an upstream error (not ErrLocationNotFound)", err1)
+	}
+	if err2 != nil {
+		t.Fatalf("second Locate() error = %v, want nil", err2)
+	}
+	want := Coordinates{Lat: 49.5938, Lon: 8.15052}
+	if second != want {
+		t.Errorf("second Locate() = %v, want %v", second, want)
+	}
+	if hits.Load() != 2 {
+		t.Errorf("server hits = %d, want 2", hits.Load())
+	}
+}
