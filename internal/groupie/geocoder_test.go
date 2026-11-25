@@ -451,3 +451,37 @@ func TestLocateStopsWaitingWhenCanceled(t *testing.T) {
 		t.Errorf("Locate() took %v, want < %v", elapsed, cfg.MinInterval/2)
 	}
 }
+
+// G-U13: 10 goroutines locate the same key at once; only one request reaches the server.
+func TestLocateSameKeyConcurrently(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // counting requests, not timing them
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	var wg sync.WaitGroup
+	for range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if _, err := g.Locate(context.Background(), "mainz-germany"); err != nil {
+				t.Errorf("Locate() error = %v, want nil", err) // Errorf, not Fatalf: we are in a goroutine
+			}
+		}()
+	}
+	wg.Wait() // wait until all 10 have finished
+
+	if hits.Load() != 1 {
+		t.Errorf("server hits = %d, want 1", hits.Load())
+	}
+}

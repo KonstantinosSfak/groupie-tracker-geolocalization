@@ -94,15 +94,11 @@ type nominatimResult struct {
 // ErrLocationNotFound; every other failure (transport, non-2xx status, bad
 // JSON, unparsable or out-of-range lat/lon) returns a different error, so the
 // caller retries only on a real "not found" and never on an upstream problem.
+//
+// It first waits until MinInterval has passed since the last request; a
+// canceled ctx stops that wait and returns ctx.Err(). The caller must hold the
+// slot, because search reads and writes g.last.
 func (g *Geocoder) search(ctx context.Context, query string) (Coordinates, error) {
-	select {
-	case g.slot <- struct{}{}:
-		// the booth was free first → we're inside now
-	case <-ctx.Done():
-		// the visitor left first → give up
-		return Coordinates{}, ctx.Err()
-	}
-	defer func() { <-g.slot }()
 	wait := g.cfg.MinInterval - time.Since(g.last)
 
 	if wait > 0 {
@@ -208,10 +204,38 @@ func geocodeQueries(key string) []string {
 // Any other failure (status, transport, bad body) is never remembered, so the
 // key is tried again on the next call. The lock is never held during a
 // request, so a slow lookup does not block cached ones.
+//
+// Only one key is looked up at a time (the slot). The cache is checked again
+// after getting the slot, so concurrent callers for the same key send one
+// request. A canceled ctx stops the wait for the slot or the gap and returns
+// ctx.Err().
 func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
 	g.mu.RLock()
 	c, ok := g.found[key]
 	notFound := g.missing[key]
+	g.mu.RUnlock()
+
+	if ok {
+		return c, nil
+	}
+
+	if notFound {
+		return Coordinates{}, ErrLocationNotFound
+	}
+
+	select {
+	case g.slot <- struct{}{}:
+		// the booth was free first → we're inside now
+	case <-ctx.Done():
+		// the visitor left first → give up
+		return Coordinates{}, ctx.Err()
+	}
+
+	defer func() { <-g.slot }()
+
+	g.mu.RLock()
+	c, ok = g.found[key]
+	notFound = g.missing[key]
 	g.mu.RUnlock()
 
 	if ok {
