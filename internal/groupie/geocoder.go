@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -205,6 +206,9 @@ func geocodeQueries(key string) []string {
 // key is tried again on the next call. The lock is never held during a
 // request, so a slow lookup does not block cached ones.
 //
+// When CachePath is set, each new found result is also saved to the cache
+// file (see saveGeocache); a save failure is ignored.
+//
 // Only one key is looked up at a time (the slot). The cache is checked again
 // after getting the slot, so concurrent callers for the same key send one
 // request. A canceled ctx stops the wait for the slot or the gap and returns
@@ -251,7 +255,12 @@ func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) 
 		if err == nil {
 			g.mu.Lock()
 			g.found[key] = coords
+			snapshot := maps.Clone(g.found) // copy under the lock; the file is written without it
 			g.mu.Unlock()
+
+			if g.cfg.CachePath != "" {
+				_ = saveGeocache(g.cfg.CachePath, snapshot) // a save failure must not break the page: the result is still returned and kept in memory
+			}
 			return coords, nil
 		}
 		if !errors.Is(err, ErrLocationNotFound) {
