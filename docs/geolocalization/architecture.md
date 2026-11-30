@@ -70,7 +70,7 @@ type Geocoder struct {
 	mu       sync.RWMutex   // guards found and missing
 	found    map[string]Coordinates
 	missing  map[string]bool // no match this run; not saved
-	saveMu   sync.Mutex     // one file write at a time
+	// no saveMu: saves happen inside the slot, so they never overlap (notes.md §File)
 }
 type WarmUpReport struct{ Cached, Found, NotFound, Failed, SaveErrors int }
 func NewGeocoder(cfg GeocoderConfig, cached map[string]Coordinates) (*Geocoder, error)

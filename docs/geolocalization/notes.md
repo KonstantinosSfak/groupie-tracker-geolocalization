@@ -34,7 +34,7 @@ pins: 4     colours: leg 1 violet, leg 2 teal, leg 3 amber
 - **Gap:** while holding the slot, `wait := MinInterval - time.Since(g.last)`; if > 0, `select` on `time.After(wait)` / `ctx.Done()`; set `g.last` after the call. Retries go through the same slot, so they count against the limit.
 - **Priority:** visitor path does `visitors.Add(1)` / `defer visitors.Add(-1)`; warm-up, before each key, waits (`time.After(100ms)` / `ctx.Done()`) while `visitors.Load() > 0`. A warm-up call already in flight finishes first, so a visitor waits at most one call extra.
 - **Warm-up goroutine:** started by `main.go` with the signal context; on Ctrl-C the context ends, `WarmUp` returns, `main` waits for it (a `done` channel) before exiting. That's the "no leak" answer for the audit.
-- **File:** write to a temp file in the same directory (`os.CreateTemp`), close it, then `os.Rename` over `geocache.json`. Rename replaces in one step, so a crash never leaves half a file. Save under `saveMu` with a copy of `found`.
+- **File:** write to a temp file in the same directory (`os.CreateTemp`), close it, then `os.Rename` over `geocache.json`. Rename replaces in one step, so a crash never leaves half a file. Copy `found` with `maps.Clone` under `mu`, unlock, then save the copy (the file write never holds `mu`). No `saveMu` (decided 2026-11-30): `Locate` holds the slot until it returns and saves inside it, so two saves never overlap and an older copy can never overwrite a newer one.
 - Timing: first start ever ≈ 189 calls + retries ≈ 3–4 min in the background. Visitors before that wait ≈ 1 s per uncached location, watching pins appear.
 
 ## Parsing and exact output rules
