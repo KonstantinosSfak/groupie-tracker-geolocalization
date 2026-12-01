@@ -34,7 +34,7 @@ type geocodeResponse struct {
 // the key, its display label and its coordinates.
 func NewGeocodeHandler(locations LocationLister, locator Locator, logger *log.Logger) (http.Handler, error) {
 	if locations == nil || logger == nil || locator == nil {
-		return nil, fmt.Errorf("NewGeocodeHandler requires parameters")
+		return nil, fmt.Errorf("geocode handler requires a location list, a locator and a logger")
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
