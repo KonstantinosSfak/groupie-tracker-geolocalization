@@ -4,9 +4,11 @@ Read this first in every session. Update **Now** when a step finishes or when st
 
 ## Now
 - Step: 9 — `GET /api/geocode` handler with fakes ([workflow.md](workflow.md)); files `internal/web/geocode.go`, `geocode_test.go`; tests G-H1…G-H9
-- Status: not started. Step 8 is done (see **Done**). The geocoder package is complete for now: `NewGeocoder`, `Locate` (visitor path), `WarmUp`, `LoadGeocache`
-- Next action: read workflow step 9, golden tests G-H1…G-H9 and architecture.md §Types (`Locator`, `LocationLister`, `geocodeResponse`, `NewGeocodeHandler`); idea first (why the handler takes a `Locator` interface instead of `*Geocoder`, and why only catalogue keys may reach the geocoder: "not an open proxy")
-- Thinking about: (1) which status for each error (`ErrLocationNotFound` → 404, anything else → 502) and why the upstream body is never shown; (2) how a fake `Locator` lets the handler tests run without any HTTP to Nominatim
+- Status: in progress. Done so far: `internal/web/geocode.go` with `Locator`, `LocationLister`, `geocodeResponse`, `NewGeocodeHandler` (nil checks; happy path only: `Locate(r.Context(), key)` → `json.Marshal` → `Content-Type` + `Cache-Control: no-store` + body). `geocode_test.go`: `fakeLocator` (pointer receiver: records `lastKey`, `calls`), `fakeLocations`, G-H1 `TestGeocodeReturnsCoordinates` (body compared as an exact string) green. Not yet: method check, `location` validation, catalogue check, error statuses — today an error from `Locate` just returns (empty 200)
+- Next action: G-H9 test (`POST` → `405`, `Allow: GET`, body `Method Not Allowed\n`, `locator.calls == 0`; build the request with `httptest.NewRequest(http.MethodPost, …)` like `get` in search_test.go) → method check first in the handler (reuse `methodNotAllowed`). Then G-H2…G-H4 (400), G-H5/G-H6 (404, not in catalogue, fake not called), G-H7 (404) / G-H8 (502 + one log line)
+- Open question: why does `calls == 0` matter in G-H9 (what would it mean if the handler called the geocoder before checking the method)?
+- Small open items (Kostis): `NewGeocodeHandler` error message → say which argument is missing, Aris's style ("suggestions handler requires a catalogue"); blank line between std and `groupie-tracker/...` imports in `geocode.go` and `geocode_test.go`
+- Order of checks in the handler (agreed): method (405) → `location` missing/empty/repeated (400) → not a catalogue key (404, geocoder not called) → `ErrLocationNotFound` (404) → other error (502 + log) → 200
 - Teaching style (Kostis asked 2026-11-25): one idea per message, plain words first, one easy question at a time, tiny runnable demos (scratch, not in the repo)
 - Checks at last stop (2026-12-01): `gofmt -l .`, `go vet ./...`, `go test ./...`, `go test -race ./...` all green
 - Branch: `geolocalization` (tracks `origin/geolocalization`)
