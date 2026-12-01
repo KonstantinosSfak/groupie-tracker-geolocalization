@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -49,9 +50,10 @@ type Geocoder struct {
 	slot chan struct{} // capacity 1: one outbound call at a time
 	last time.Time     // time of last call; only touched while holding slot
 
-	mu      sync.RWMutex           // guards found and missing
-	found   map[string]Coordinates // own copy; never shared with the caller
-	missing map[string]bool        // keys with no match this run; never saved to the cache file
+	mu       sync.RWMutex           // guards found and missing
+	found    map[string]Coordinates // own copy; never shared with the caller
+	missing  map[string]bool        // keys with no match this run; never saved to the cache file
+	visitors atomic.Int32           // visitor lookups in progress; the warm-up waits while it is above 0
 }
 
 // WarmUpReport sums up one WarmUp run. Each key adds 1 to exactly one of
@@ -220,24 +222,31 @@ func geocodeQueries(key string) []string {
 // request, so a slow lookup does not block cached ones.
 //
 // When CachePath is set, each new found result is also saved to the cache
-// file (see saveGeocache); a save failure is ignored.
+// file (see saveGeocache). A save failure never turns into an error: the
+// result is still returned and kept in memory, and the bool result is true
+// so the warm-up can count it (Locate ignores it).
 //
 // Only one key is looked up at a time (the slot). The cache is checked again
 // after getting the slot, so concurrent callers for the same key send one
 // request. A canceled ctx stops the wait for the slot or the gap and returns
 // ctx.Err().
-func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordinates, error) {
+func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordinates, bool, error) {
+	if visitor {
+		g.visitors.Add(1)
+		defer g.visitors.Add(-1)
+	}
+
 	g.mu.RLock()
 	c, ok := g.found[key]
 	notFound := g.missing[key]
 	g.mu.RUnlock()
 
 	if ok {
-		return c, nil
+		return c, false, nil
 	}
 
 	if notFound {
-		return Coordinates{}, ErrLocationNotFound
+		return Coordinates{}, false, ErrLocationNotFound
 	}
 
 	select {
@@ -245,7 +254,7 @@ func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordi
 		// the booth was free first → we're inside now
 	case <-ctx.Done():
 		// the visitor left first → give up
-		return Coordinates{}, ctx.Err()
+		return Coordinates{}, false, ctx.Err()
 	}
 
 	defer func() { <-g.slot }()
@@ -256,11 +265,11 @@ func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordi
 	g.mu.RUnlock()
 
 	if ok {
-		return c, nil
+		return c, false, nil
 	}
 
 	if notFound {
-		return Coordinates{}, ErrLocationNotFound
+		return Coordinates{}, false, ErrLocationNotFound
 	}
 
 	for _, query := range geocodeQueries(key) {
@@ -272,19 +281,22 @@ func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordi
 			g.mu.Unlock()
 
 			if g.cfg.CachePath != "" {
-				_ = saveGeocache(g.cfg.CachePath, snapshot) // a save failure must not break the page: the result is still returned and kept in memory
+				err = saveGeocache(g.cfg.CachePath, snapshot) // a save failure must not break the page: report it with the bool, never as the error
+				if err != nil {
+					return coords, true, nil
+				}
 			}
-			return coords, nil
+			return coords, false, nil
 		}
 		if !errors.Is(err, ErrLocationNotFound) {
-			return Coordinates{}, err
+			return Coordinates{}, false, err
 		}
 	}
 	g.mu.Lock()
 	g.missing[key] = true
 	g.mu.Unlock()
 
-	return Coordinates{}, ErrLocationNotFound
+	return Coordinates{}, false, ErrLocationNotFound
 }
 
 // WarmUp geocodes keys one by one in the background, so visitors later find
@@ -292,11 +304,23 @@ func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordi
 // A key already in found is counted as Cached and sends no request.
 // When ctx is canceled (Ctrl-C) it returns the report so far; the key that
 // was interrupted is not counted, because it did not fail.
+// Visitors (Locate) have priority: before each key it waits while any visitor
+// lookup is in progress.
 func (g *Geocoder) WarmUp(ctx context.Context, keys []string) WarmUpReport {
 	report := WarmUpReport{}
 	for _, key := range keys {
 		if ctx.Err() != nil {
 			return report
+		}
+		// Visitors go first: pause before the next key while any visitor
+		// lookup is in progress. A warm-up request already in flight is left
+		// to finish, so a visitor waits at most one request extra.
+		for g.visitors.Load() > 0 {
+			select {
+			case <-time.After(100 * time.Millisecond):
+			case <-ctx.Done():
+				return report
+			}
 		}
 		g.mu.RLock()
 		_, ok := g.found[key]
@@ -306,7 +330,11 @@ func (g *Geocoder) WarmUp(ctx context.Context, keys []string) WarmUpReport {
 			continue
 		}
 
-		_, err := g.locate(ctx, key, false)
+		_, saveFailed, err := g.locate(ctx, key, false)
+
+		if saveFailed {
+			report.SaveErrors++
+		}
 
 		if ctx.Err() != nil {
 			return report
@@ -328,5 +356,6 @@ func (g *Geocoder) WarmUp(ctx context.Context, keys []string) WarmUpReport {
 // and always counts as a visitor, so callers outside the package cannot skip
 // the visitor priority over the warm-up.
 func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
-	return g.locate(ctx, key, true)
+	c, _, err := g.locate(ctx, key, true)
+	return c, err
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -566,5 +567,136 @@ func TestWarmUpStopsWhenCanceled(t *testing.T) {
 
 	if hits.Load() != 2 {
 		t.Errorf("server hits = %d, want 2", hits.Load())
+	}
+}
+
+// G-U22: while a visitor holds the slot, the warm-up does not queue for it, so a
+// second visitor that arrives later still goes before the next warm-up key.
+func TestWarmUpLetsVisitorGoFirst(t *testing.T) {
+	var mu sync.Mutex
+	var queries []string             // order in which the server saw the queries
+	v1Arrived := make(chan struct{}) // closed by the server when the first visitor's request arrives
+	release := make(chan struct{})   // closed by the test to let the first visitor's request finish
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("q")
+		mu.Lock()
+		queries = append(queries, q)
+		mu.Unlock()
+		if q == "nagoya, japan" {
+			close(v1Arrived)
+			<-release // hold the first visitor in flight
+		}
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // no rate-limit wait in tests
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+	ctx := context.Background()
+
+	// Visitor 1 takes the slot and is held by the server.
+	doneV1 := make(chan error, 1)
+	go func() {
+		_, err := g.Locate(ctx, "nagoya-japan")
+		doneV1 <- err
+	}()
+	<-v1Arrived
+
+	// The warm-up starts while visitor 1 is in flight. Without priority it
+	// would now queue for the slot ahead of visitor 2; the short sleep gives
+	// it time to do so, so the test fails when the priority is missing.
+	doneWarm := make(chan WarmUpReport, 1) // room for one value, so the goroutine can finish even after a timeout
+	go func() {
+		doneWarm <- g.WarmUp(ctx, []string{"mainz-germany"})
+	}()
+	time.Sleep(20 * time.Millisecond)
+
+	// Visitor 2 arrives later and queues for the slot.
+	doneV2 := make(chan error, 1)
+	go func() {
+		_, err := g.Locate(ctx, "osaka-japan")
+		doneV2 <- err
+	}()
+	deadline := time.Now().Add(time.Second)
+	for g.visitors.Load() != 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("visitor 2 was not counted within 1s")
+		}
+		time.Sleep(time.Millisecond)
+	}
+
+	close(release)
+
+	for _, done := range []chan error{doneV1, doneV2} {
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("Locate() error = %v, want nil", err)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("Locate did not return within 1s")
+		}
+	}
+
+	wantReport := WarmUpReport{Found: 1}
+	select {
+	case report := <-doneWarm:
+		if report != wantReport {
+			t.Errorf("WarmUp() = %+v, want %+v", report, wantReport)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("WarmUp did not return within 1s")
+	}
+
+	mu.Lock()
+	got := slices.Clone(queries)
+	mu.Unlock()
+	want := []string{"nagoya, japan", "osaka, japan", "mainz, germany"}
+	if !slices.Equal(got, want) {
+		t.Errorf("queries = %q, want %q", got, want)
+	}
+}
+
+// G-U23: a found key whose cache file cannot be written counts as Found and as a SaveError, and stays in memory.
+func TestWarmUpCountsSaveErrors(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0                                                    // no rate-limit wait in tests
+	cfg.CachePath = filepath.Join(t.TempDir(), "missing", "geocache.json") // the folder does not exist, so every save fails
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	report := g.WarmUp(context.Background(), []string{"mainz-germany"})
+
+	wantReport := WarmUpReport{Found: 1, SaveErrors: 1}
+	if report != wantReport {
+		t.Errorf("WarmUp() = %+v, want %+v", report, wantReport)
+	}
+
+	got, err := g.Locate(context.Background(), "mainz-germany")
+	if err != nil {
+		t.Fatalf("Locate() error = %v, want nil", err)
+	}
+	want := Coordinates{Lat: 49.5938, Lon: 8.15052}
+	if got != want {
+		t.Errorf("Locate() = %v, want %v", got, want)
+	}
+	if hits.Load() != 1 {
+		t.Errorf("server hits = %d, want 1", hits.Load())
 	}
 }

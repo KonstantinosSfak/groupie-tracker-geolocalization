@@ -12,7 +12,7 @@ One step at a time. Each step adds or updates its tests. Case IDs refer to [gold
 | 5 | `geocodeQueries` + retry in `Locate` | same | G-U3, G-U4, G-U15 |
 | 6 | Found/missing cache (RWMutex), slot + ≥ `MinInterval` gap, context cancel while waiting | same | G-U8…G-U13; `go test -race ./internal/groupie` |
 | 7 | Cache file: `LoadGeocache`, `saveGeocache` (temp file + rename), preload in `NewGeocoder`, save after each new result | `geocache.go`, `geocache_test.go`, `geocoder.go` | G-U16…G-U19 |
-| 8 | `WarmUp` + visitor priority (`visitors` counter) | `geocoder.go`, `_test.go` | G-U20…G-U22; `-race` clean |
+| 8 | `WarmUp` + visitor priority (`visitors` counter) | `geocoder.go`, `_test.go` | G-U20…G-U23; `-race` clean |
 | 9 | `GET /api/geocode` handler with fakes | `internal/web/geocode.go`, `_test.go` | G-H1…G-H9 |
 | 10 | Wire: `NewHandler` gets `Locator`, route registered; update the two router tests; `main.go` loads cache, builds geocoder, starts warm-up, waits for it on shutdown; add `geocache.json` to `.gitignore` | `foundation.go`, `router_test.go`, `foundation_test.go`, `main.go`, `.gitignore` | `go test ./...`; R1…R6; M9, M10 |
 | 11 | `tourOrder` + `LocationKey` + `concertDate` in the existing card page data | `internal/web/artist.go`, `artist_page_test.go` | G-P1…G-P4, G-P6 |

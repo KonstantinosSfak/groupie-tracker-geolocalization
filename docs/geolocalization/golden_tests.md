@@ -99,7 +99,8 @@ Expected `#tour-legs` rows, in order (`<n>. <Place> → <Place>`):
 | Policy | G-U19 | `NewGeocoder` preloaded with `mainz-germany`, then `Locate` it | coordinates returned; hit count `0` | same |
 | Policy | G-U20 | `WarmUp` on `[a, b, c]`, `a` preloaded, server finds `b` and `c` | `WarmUpReport{Cached: 1, Found: 2, NotFound: 0, Failed: 0, SaveErrors: 0}`; hit count `2` | `geocoder_test.go` |
 | Extra | G-U21 | `WarmUp` with a context canceled after the first hit | returns within 1 s; report `Found: 1`; no goroutine left running | same |
-| Policy (design test) | G-U22 | Visitor `Locate(v)` held in flight by the fake server while `WarmUp` runs | no warm-up hit while `v` is in flight; after `v` is released, warm-up hits continue | same |
+| Policy (design test) | G-U22 | Visitor `v1` holds the slot (the fake server holds its request); `WarmUp` on `[a]` starts; then visitor `v2` arrives and waits for the slot (visitor count `2`); then `v1` is released | hit order `v1`, `v2`, `a`: the warm-up does not queue for the slot while a visitor is in progress, so `v2` goes first; report `Found: 1`; hit count `3`. Without the visitor wait the order is `v1`, `a`, `v2` (checked 2026-12-01: 50/50 runs fail without it, 50/50 pass with it). (Changed 2026-12-01: two earlier wordings passed with the slot alone, because a channel hands a freed slot to the sender already waiting, so they did not test the priority.) | same |
+| Policy | G-U23 | `WarmUp` on `[a]` with `CachePath` in a folder that does not exist (`<t.TempDir()>/missing/geocache.json`); server finds `a` | `WarmUpReport{Found: 1, SaveErrors: 1}`; a later `Locate(a)` returns the coordinates with hit count still `1` (kept in memory). (Added 2026-12-01: no other case had `SaveErrors` above 0.) | same |
 
 ## Endpoint tests (Policy, fake `Locator`, locations `nagoya-japan`, `los_angeles-usa`)
 | Source | Area | Case | Expected (exact) | Test file |
