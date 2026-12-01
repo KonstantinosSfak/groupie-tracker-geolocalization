@@ -54,6 +54,18 @@ type Geocoder struct {
 	missing map[string]bool        // keys with no match this run; never saved to the cache file
 }
 
+// WarmUpReport sums up one WarmUp run. Each key adds 1 to exactly one of
+// Cached, Found, NotFound or Failed, so they add up to the number of keys.
+// SaveErrors is counted separately, because a key can be Found and still fail
+// to be written to the cache file.
+type WarmUpReport struct {
+	Cached,
+	Found,
+	NotFound,
+	Failed,
+	SaveErrors int
+}
+
 // NewGeocoder validates cfg and returns a Geocoder preloaded with cached.
 // cached is copied, so the caller's map is never changed and a nil map is
 // fine. An invalid cfg returns an error instead of a Geocoder that would fail
@@ -192,8 +204,9 @@ func geocodeQueries(key string) []string {
 	return []string{place + ", " + country, place}
 }
 
-// Locate returns the coordinates of a catalogue location key such as
-// "los_angeles-usa". It tries the queries from geocodeQueries in order and
+// locate returns the coordinates of a catalogue location key such as
+// "los_angeles-usa". visitor is true for a page request (Locate) and false
+// for the warm-up (WarmUp). It tries the queries from geocodeQueries in order and
 // moves to the next one only when the service says "no match"; any other
 // failure is returned unchanged at once, so an upstream outage is never
 // reported as ErrLocationNotFound. ErrLocationNotFound means every query had
@@ -213,7 +226,7 @@ func geocodeQueries(key string) []string {
 // after getting the slot, so concurrent callers for the same key send one
 // request. A canceled ctx stops the wait for the slot or the gap and returns
 // ctx.Err().
-func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
+func (g *Geocoder) locate(ctx context.Context, key string, visitor bool) (Coordinates, error) {
 	g.mu.RLock()
 	c, ok := g.found[key]
 	notFound := g.missing[key]
@@ -272,4 +285,48 @@ func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) 
 	g.mu.Unlock()
 
 	return Coordinates{}, ErrLocationNotFound
+}
+
+// WarmUp geocodes keys one by one in the background, so visitors later find
+// them already in memory. It never stops on an error; it only counts it.
+// A key already in found is counted as Cached and sends no request.
+// When ctx is canceled (Ctrl-C) it returns the report so far; the key that
+// was interrupted is not counted, because it did not fail.
+func (g *Geocoder) WarmUp(ctx context.Context, keys []string) WarmUpReport {
+	report := WarmUpReport{}
+	for _, key := range keys {
+		if ctx.Err() != nil {
+			return report
+		}
+		g.mu.RLock()
+		_, ok := g.found[key]
+		g.mu.RUnlock()
+		if ok {
+			report.Cached++
+			continue
+		}
+
+		_, err := g.locate(ctx, key, false)
+
+		if ctx.Err() != nil {
+			return report
+		}
+
+		switch {
+		case err == nil:
+			report.Found++
+		case errors.Is(err, ErrLocationNotFound):
+			report.NotFound++
+		default:
+			report.Failed++
+		}
+	}
+	return report
+}
+
+// Locate is the visitor path: it returns the coordinates of key (see locate)
+// and always counts as a visitor, so callers outside the package cannot skip
+// the visitor priority over the warm-up.
+func (g *Geocoder) Locate(ctx context.Context, key string) (Coordinates, error) {
+	return g.locate(ctx, key, true)
 }

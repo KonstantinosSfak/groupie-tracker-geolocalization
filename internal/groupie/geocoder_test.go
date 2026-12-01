@@ -14,6 +14,7 @@ import (
 	"time"
 )
 
+// validGeocoderConfig returns a fresh config that NewGeocoder accepts; tests change only what they need.
 func validGeocoderConfig() GeocoderConfig {
 	return GeocoderConfig{
 		Client:      &http.Client{},
@@ -23,6 +24,7 @@ func validGeocoderConfig() GeocoderConfig {
 	}
 }
 
+// G-U14: NewGeocoder rejects each broken field on its own; a valid config and a zero MinInterval are accepted.
 func TestNewGeocoderValidatesConfig(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -51,6 +53,7 @@ func TestNewGeocoderValidatesConfig(t *testing.T) {
 	}
 }
 
+// G-U1, G-U2: search parses the subject's Mainz answer and sends /search with q, format=jsonv2, limit=1 and the User-Agent.
 func TestSearchReturnsCoordinates(t *testing.T) {
 	var gotPath, gotUserAgent string
 	var gotQuery url.Values
@@ -155,6 +158,7 @@ func TestSearchFailures(t *testing.T) {
 	}
 }
 
+// geocodeQueries turns a key into "place, country" then "place" (one query when there is no country).
 func TestGeocodeQueries(t *testing.T) {
 	tests := []struct {
 		key  string
@@ -182,6 +186,7 @@ type fakeReply struct {
 	body   string
 }
 
+// G-U1, G-U3, G-U4, G-U15, G-U5: Locate retries with the place alone only on "not found"; any other error stops it.
 func TestLocate(t *testing.T) {
 	mainz := `[{"lat":"49.59380","lon":"8.15052"}]`
 
@@ -483,5 +488,83 @@ func TestLocateSameKeyConcurrently(t *testing.T) {
 
 	if hits.Load() != 1 {
 		t.Errorf("server hits = %d, want 1", hits.Load())
+	}
+}
+
+// G-U20: WarmUp counts each key in exactly one field; a preloaded key sends no request.
+func TestWarmUpCountsEachKey(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // no rate-limit wait in tests
+	want := Coordinates{Lat: 49.5938, Lon: 8.15052}
+	cached := map[string]Coordinates{"mainz-germany": want} // as if LoadGeocache read it at startup
+	g, err := NewGeocoder(cfg, cached)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+
+	got := g.WarmUp(context.Background(), []string{"mainz-germany", "nagoya-japan", "osaka-japan"})
+	wantReport := WarmUpReport{Cached: 1, Found: 2}
+
+	if got != wantReport {
+		t.Errorf("WarmUpReport error = %+v want %+v", got, wantReport)
+	}
+
+	if hits.Load() != 2 {
+		t.Errorf("server hits = %d, want 2", hits.Load())
+	}
+}
+
+// G-U21: the fake server cancels on the second hit and never answers it; WarmUp returns within 1 s and counts only the first key.
+func TestWarmUpStopsWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	defer cancel()
+
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := hits.Add(1)
+
+		if n == 1 {
+			io.WriteString(w, `[{"lat":"49.59380","lon":"8.15052"}]`)
+		} else {
+			cancel()
+			<-r.Context().Done() // hold the request until the client gives up
+		}
+
+	}))
+	defer server.Close()
+	cfg := validGeocoderConfig()
+	cfg.BaseURL = server.URL // send to the fake server, never the real Nominatim
+	cfg.Client = server.Client()
+	cfg.MinInterval = 0 // no rate-limit wait in tests
+
+	g, err := NewGeocoder(cfg, nil)
+	if err != nil {
+		t.Fatalf("NewGeocoder() error = %v", err)
+	}
+	done := make(chan WarmUpReport, 1) // room for one value, so the goroutine can finish even after a timeout
+	go func() {
+		done <- g.WarmUp(ctx, []string{"mainz-germany", "nagoya-japan", "osaka-japan"})
+	}()
+	wantReport := WarmUpReport{Found: 1}
+	select {
+	case report := <-done:
+		if report != wantReport {
+			t.Errorf("WarmUpReport error = %+v want %+v", report, wantReport)
+		}
+	case <-time.After(time.Second):
+		t.Fatalf("WarmUp did not return within 1s")
+	}
+
+	if hits.Load() != 2 {
+		t.Errorf("server hits = %d, want 2", hits.Load())
 	}
 }
