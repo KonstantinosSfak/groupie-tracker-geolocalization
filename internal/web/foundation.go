@@ -55,9 +55,9 @@ type yearFilterValues struct {
 
 // NewHandler assembles every route behind the middleware chain. Request
 // order: logging -> security headers -> panic recovery -> router.
-func NewHandler(templates *Templates, catalogue Catalogue, staticDir string, logger *log.Logger) (http.Handler, error) {
-	if templates == nil || catalogue == nil || logger == nil {
-		return nil, fmt.Errorf("handler requires templates, catalogue, and logger")
+func NewHandler(templates *Templates, catalogue Catalogue, locator Locator, staticDir string, logger *log.Logger) (http.Handler, error) {
+	if templates == nil || catalogue == nil || locator == nil || logger == nil {
+		return nil, fmt.Errorf("handler requires templates, catalogue, locator and logger")
 	}
 	info, err := os.Stat(staticDir)
 	if err != nil {
@@ -71,6 +71,11 @@ func NewHandler(templates *Templates, catalogue Catalogue, staticDir string, log
 		return nil, err
 	}
 	suggestions, err := NewSuggestionsHandler(catalogue)
+	if err != nil {
+		return nil, err
+	}
+
+	geocode, err := NewGeocodeHandler(catalogue, locator, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -98,6 +103,7 @@ func NewHandler(templates *Templates, catalogue Catalogue, staticDir string, log
 	mux.Handle("/artists/", artist)
 	mux.Handle("/search", search)
 	mux.Handle("/api/search/suggestions", suggestions)
+	mux.Handle("/api/geocode", geocode)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
 			methodNotAllowed(w)

@@ -27,10 +27,13 @@ func TestNewHandlerRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalogue := &fullFakeCatalogue{fakeArtistFinder: fakeArtistFinder{artists: map[int]groupie.Artist{
-		1: {ID: 1, Name: "Queen"},
-	}}}
-	handler, err := NewHandler(templates, catalogue, filepath.Join(root, "static"), log.New(io.Discard, "", 0))
+	catalogue := &fullFakeCatalogue{
+		fakeLister: fakeLister{options: groupie.FilterOptions{Locations: []string{"nagoya-japan"}}},
+		fakeArtistFinder: fakeArtistFinder{artists: map[int]groupie.Artist{
+			1: {ID: 1, Name: "Queen"},
+		}},
+	}
+	handler, err := NewHandler(templates, catalogue, &fakeLocator{}, filepath.Join(root, "static"), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,6 +56,10 @@ func TestNewHandlerRoutes(t *testing.T) {
 		{name: "unknown route", method: http.MethodGet, path: "/unknown", status: http.StatusNotFound, html: true},
 		{name: "home wrong method", method: http.MethodPost, path: "/", status: http.StatusMethodNotAllowed, html: true, allow: "GET"},
 		{name: "health", method: http.MethodGet, path: "/healthz", status: http.StatusOK},
+		// R6: the geocode route is registered. Without it the "/" fallback
+		// would answer both with an HTML 404, not JSON 200 or 405 + Allow.
+		{name: "geocode", method: http.MethodGet, path: "/api/geocode?location=nagoya-japan", status: http.StatusOK},
+		{name: "geocode wrong method", method: http.MethodPost, path: "/api/geocode?location=nagoya-japan", status: http.StatusMethodNotAllowed, allow: "GET"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			recorder := httptest.NewRecorder()
@@ -72,6 +79,9 @@ func TestNewHandlerRoutes(t *testing.T) {
 			// Proves the middleware chain wraps every route.
 			if response.Header.Get("X-Content-Type-Options") != "nosniff" {
 				t.Error("security headers missing")
+			}
+			if got := response.Header.Get("X-Frame-Options"); got != "DENY" {
+				t.Errorf("X-Frame-Options = %q, want %q", got, "DENY")
 			}
 		})
 	}

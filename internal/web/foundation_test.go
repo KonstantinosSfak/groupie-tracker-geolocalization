@@ -42,7 +42,7 @@ func foundationHandler(t *testing.T, catalogue CatalogueLister) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler, err := NewHandler(templates, routerCatalogue{catalogue}, filepath.Join(root, "static"), log.New(io.Discard, "", 0))
+	handler, err := NewHandler(templates, routerCatalogue{catalogue}, &fakeLocator{}, filepath.Join(root, "static"), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
 	}

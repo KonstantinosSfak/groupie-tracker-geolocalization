@@ -15,10 +15,16 @@ import (
 )
 
 const (
-	apiBaseURL      = "https://groupietrackers.01edu.ai/api"
-	clientTimeout   = 10 * time.Second // per API request
-	startupTimeout  = 15 * time.Second // whole catalogue load
-	shutdownTimeout = 10 * time.Second // in-flight requests on Ctrl-C
+	apiBaseURL          = "https://groupietrackers.01edu.ai/api"
+	clientTimeout       = 10 * time.Second // per API request
+	startupTimeout      = 15 * time.Second // whole catalogue load
+	shutdownTimeout     = 10 * time.Second // in-flight requests on Ctrl-C
+	geocoderBaseURL     = "https://nominatim.openstreetmap.org"
+	geocoderTimeout     = 5 * time.Second // per Nominatim request, well inside WriteTimeout
+	geocoderMinInterval = 1 * time.Second // Nominatim policy: at most 1 request/s
+	// Nominatim policy: an identifying User-Agent, no stock library value.
+	geocoderUserAgent = "groupie-tracker-geolocalization/1.0 (Zone01 student project)"
+	geocoderCacheFile = "geocache.json" // generated, git-ignored (D14)
 )
 
 func main() {
@@ -47,8 +53,28 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("load catalogue: %w", err)
 	}
+	// A missing cache file is normal (first run). A broken one never stops
+	// the server: start empty and let the warm-up fill it again.
+	cached, err := groupie.LoadGeocache(geocoderCacheFile)
+	if err != nil {
+		logger.Printf("ignoring geocache.json: %v", err)
+		cached = map[string]groupie.Coordinates{}
+	}
 
-	handler, err := web.NewHandler(templates, catalogue, "web/static", logger)
+	config := groupie.GeocoderConfig{
+		Client:      &http.Client{Timeout: geocoderTimeout},
+		BaseURL:     geocoderBaseURL,
+		UserAgent:   geocoderUserAgent,
+		MinInterval: geocoderMinInterval,
+		CachePath:   geocoderCacheFile,
+	}
+
+	geocoder, err := groupie.NewGeocoder(config, cached)
+	if err != nil {
+		return fmt.Errorf("wrong config: %w", err)
+	}
+
+	handler, err := web.NewHandler(templates, catalogue, geocoder, "web/static", logger)
 	if err != nil {
 		return err
 	}
