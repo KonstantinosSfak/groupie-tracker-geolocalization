@@ -38,6 +38,13 @@ func NewGeocodeHandler(locations LocationLister, locator Locator, logger *log.Lo
 	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Method first: a refused request must not reach the geocoder,
+		// which would spend a Nominatim request and a cache write.
+		if r.Method != http.MethodGet {
+			methodNotAllowed(w)
+			return
+		}
+
 		key := r.URL.Query().Get("location")
 		coords, err := locator.Locate(r.Context(), key) // r.Context() ends when the visitor leaves, so the wait for the slot stops too
 		if err != nil {

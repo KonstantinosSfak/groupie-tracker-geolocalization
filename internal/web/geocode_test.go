@@ -5,6 +5,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"groupie-tracker/internal/groupie"
@@ -62,5 +63,33 @@ func TestGeocodeReturnsCoordinates(t *testing.T) {
 	}
 	if locator.lastKey != "nagoya-japan" {
 		t.Errorf("locator got key %q, want %q", locator.lastKey, "nagoya-japan")
+	}
+}
+
+// G-H9: a method other than GET is refused with 405 before anything else, and
+// the geocoder is never reached: a POST must not spend a Nominatim request or
+// a cache write.
+func TestGeocodeRejectsNonGet(t *testing.T) {
+	locations := &fakeLocations{keys: []string{"nagoya-japan"}}
+	locator := &fakeLocator{coords: groupie.Coordinates{Lat: 35.1815, Lon: 136.9066}}
+	handler, err := NewGeocodeHandler(locations, locator, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("NewGeocodeHandler() error = %v", err)
+	}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/geocode?location=nagoya-japan", nil))
+
+	if response.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusMethodNotAllowed)
+	}
+	if got := response.Header().Get("Allow"); got != http.MethodGet {
+		t.Errorf("Allow = %q, want %q", got, http.MethodGet)
+	}
+	if got, want := response.Body.String(), "Method Not Allowed\n"; got != want {
+		t.Errorf("body = %q, want %q", got, want)
+	}
+	if locator.calls != 0 {
+		t.Errorf("locator called %d times, want 0", locator.calls)
 	}
 }
