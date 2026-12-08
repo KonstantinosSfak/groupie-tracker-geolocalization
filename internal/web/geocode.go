@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"groupie-tracker/internal/groupie"
 	"log"
@@ -65,7 +66,18 @@ func NewGeocodeHandler(locations LocationLister, locator Locator, logger *log.Lo
 		}
 
 		coords, err := locator.Locate(r.Context(), key) // r.Context() ends when the visitor leaves, so the wait for the slot stops too
+
+		// No match is an answer, not a failure: 404 like an unknown key.
+		// Any other error is the upstream's fault: 502, logged here, and the
+		// body never carries the upstream error text.
+		if errors.Is(err, groupie.ErrLocationNotFound) {
+			http.Error(w, "Not Found", http.StatusNotFound)
+			return
+		}
+
 		if err != nil {
+			http.Error(w, "Bad Gateway", http.StatusBadGateway)
+			logger.Printf("the locations are : %s the error is : %v", key, err)
 			return
 		}
 		body, err := json.Marshal(geocodeResponse{

@@ -1,11 +1,14 @@
 package web
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"groupie-tracker/internal/groupie"
@@ -159,5 +162,49 @@ func TestGeocodeRejectsKeysOutsideCatalogue(t *testing.T) {
 				t.Errorf("locator called %d times, want 0", locator.calls)
 			}
 		})
+	}
+}
+
+// G-H7: the geocoder answered but found no match; the visitor gets 404, the
+// same answer as for a key outside the catalogue.
+func TestGeocodeAnswersNotFoundWhenGeocoderHasNoMatch(t *testing.T) {
+	locations := &fakeLocations{keys: []string{"nagoya-japan"}}
+	locator := &fakeLocator{err: groupie.ErrLocationNotFound}
+	handler, err := NewGeocodeHandler(locations, locator, log.New(io.Discard, "", 0))
+	if err != nil {
+		t.Fatalf("NewGeocodeHandler() error = %v", err)
+	}
+
+	response := get(t, handler, "/api/geocode?location=nagoya-japan")
+
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusNotFound)
+	}
+	if got, want := response.Body.String(), "Not Found\n"; got != want {
+		t.Errorf("body = %q, want %q", got, want)
+	}
+}
+
+// G-H8: any other geocoder failure is the upstream's fault: 502, a fixed body
+// that never shows the upstream error, and exactly one log line for us.
+func TestGeocodeAnswersBadGatewayOnGeocoderFailure(t *testing.T) {
+	locations := &fakeLocations{keys: []string{"nagoya-japan"}}
+	locator := &fakeLocator{err: errors.New("nominatim: status 503")}
+	var logs bytes.Buffer
+	handler, err := NewGeocodeHandler(locations, locator, log.New(&logs, "", 0))
+	if err != nil {
+		t.Fatalf("NewGeocodeHandler() error = %v", err)
+	}
+
+	response := get(t, handler, "/api/geocode?location=nagoya-japan")
+
+	if response.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", response.Code, http.StatusBadGateway)
+	}
+	if got, want := response.Body.String(), "Bad Gateway\n"; got != want {
+		t.Errorf("body = %q, want %q", got, want)
+	}
+	if got := strings.Count(logs.String(), "\n"); got != 1 {
+		t.Errorf("log lines = %d, want 1; logs: %q", got, logs.String())
 	}
 }
