@@ -3,13 +3,22 @@ package web
 import (
 	"groupie-tracker/internal/groupie"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type concertPageData struct {
-	Location string
-	Dates    []string
+	Location    string
+	LocationKey string
+	Dates       []concertDate
+}
+
+type concertDate struct {
+	Text     string
+	DateTime string
+	Stop     int
 }
 
 type artistDetailCard struct {
@@ -94,14 +103,19 @@ func prepareArtistPage(artist groupie.Artist) artistPageData {
 			FirstAlbum:   artist.FirstAlbum.Format("Jan 2, 2006"),
 		},
 	}
-
-	for _, c := range artist.Concerts {
+	stops := tourOrder(artist.Concerts)
+	for g, c := range artist.Concerts {
 
 		concert := concertPageData{
-			Location: locationLabel(c.LocationKey),
+			Location:    locationLabel(c.LocationKey),
+			LocationKey: c.LocationKey,
 		}
-		for _, d := range c.Dates {
-			concert.Dates = append(concert.Dates, d.Format("Jan 2, 2006"))
+		for d, date := range c.Dates {
+			concert.Dates = append(concert.Dates, concertDate{
+				Text:     date.Format("Jan 2, 2006"),
+				DateTime: date.Format("2006-01-02"),
+				Stop:     stops[g][d],
+			})
 
 		}
 		page.Artist.Concerts = append(page.Artist.Concerts, concert)
@@ -109,4 +123,45 @@ func prepareArtistPage(artist groupie.Artist) artistPageData {
 	}
 
 	return page
+}
+
+// tourOrder gives every concert date its 1-based Stop: its position in the
+// whole tour, not in its card. All dates are sorted together; dates on the
+// same day are ordered by location key, so the numbering never depends on
+// input order. The result has the cards' shape: result[g][d] is the Stop of
+// concerts[g].Dates[d].
+func tourOrder(concerts []groupie.ConcertGroup) [][]int {
+	type stop struct {
+		g    int
+		d    int
+		date time.Time
+		key  string
+	}
+	result := make([][]int, len(concerts))
+	var stops []stop
+
+	for g, c := range concerts {
+		result[g] = make([]int, len(c.Dates))
+		for d, date := range c.Dates {
+			stops = append(stops, stop{
+				g:    g,
+				d:    d,
+				date: date,
+				key:  c.LocationKey,
+			})
+		}
+	}
+	slices.SortFunc(stops, func(a, b stop) int {
+		if a.date.Compare(b.date) != 0 {
+			return a.date.Compare(b.date)
+		}
+		return strings.Compare(a.key, b.key)
+	})
+
+	// stops is in tour order now; the g and d kept from the flatten put
+	// each number back in its card.
+	for i, s := range stops {
+		result[s.g][s.d] = i + 1
+	}
+	return result
 }

@@ -105,7 +105,7 @@ func TestPageTemplateSets(t *testing.T) {
 					"Name": "Queen", "ImageURL": "https://example.com/queen.jpg",
 					"CreationYear": 1970, "FirstAlbum": "14-12-1973",
 					"Members":  []string{"Freddie Mercury"},
-					"Concerts": []map[string]any{{"Location": "London", "Dates": []string{"10-12-2007"}}},
+					"Concerts": []map[string]any{{"Location": "London", "Dates": []map[string]any{{"Text": "10-12-2007"}}}},
 				},
 			},
 			want: "Every stop",
