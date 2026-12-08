@@ -83,6 +83,9 @@ func TestNewHandlerRoutes(t *testing.T) {
 			if got := response.Header.Get("X-Frame-Options"); got != "DENY" {
 				t.Errorf("X-Frame-Options = %q, want %q", got, "DENY")
 			}
+			if got := response.Header.Get("Referrer-Policy"); got != "strict-origin-when-cross-origin" {
+				t.Errorf("Referrer-Policy = %q, want %q", got, "strict-origin-when-cross-origin")
+			}
 		})
 	}
 }

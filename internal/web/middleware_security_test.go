@@ -16,7 +16,7 @@ func assertSecurityHeaders(t *testing.T, header http.Header) {
 		value string
 	}{
 		{name: "X-Content-Type-Options", value: "nosniff"},
-		{name: "Referrer-Policy", value: "no-referrer"},
+		{name: "Referrer-Policy", value: "strict-origin-when-cross-origin"},
 		{name: "X-Frame-Options", value: "DENY"},
 	} {
 		if got := header.Values(want.name); len(got) != 1 || got[0] != want.value {
