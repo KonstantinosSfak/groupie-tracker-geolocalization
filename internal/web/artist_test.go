@@ -98,6 +98,13 @@ func TestArtistHandlerExistingArtist(t *testing.T) {
 		"Los Angeles, USA", "Athens, Greece",
 		"Aug 20, 2019", "Aug 21, 2019", "Sep 1, 2019",
 		`class="back-link" href="/"`,
+		// G-P5 (cards part): map.js reads the key and tour order from the
+		// existing cards; the visible date text stays inside <time>.
+		`<li class="concert-card" data-location="los_angeles-usa">`,
+		`<li class="concert-card" data-location="athens-greece">`,
+		`<time datetime="2019-08-20" data-stop="1">Aug 20, 2019</time>`,
+		`<time datetime="2019-08-21" data-stop="2">Aug 21, 2019</time>`,
+		`<time datetime="2019-09-01" data-stop="3">Sep 1, 2019</time>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("artist HTML is missing %q", want)
@@ -139,6 +146,13 @@ func TestArtistHandlerEmptyConcerts(t *testing.T) {
 			}
 			if strings.Contains(body, `class="concert-card"`) {
 				t.Error("empty concerts must not produce concert cards")
+			}
+			// G-P4: no concerts, no map section; Leaflet and the tiles are
+			// never loaded for a page that has nothing to place.
+			for _, unwanted := range []string{`id="concert-map"`, "leaflet.js", "/static/js/map.js"} {
+				if strings.Contains(body, unwanted) {
+					t.Errorf("empty-concert HTML contains %q", unwanted)
+				}
 			}
 		})
 	}
@@ -235,5 +249,48 @@ func TestArtistHandlerRenderFailure(t *testing.T) {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("500 response leaks partial output or diagnostics: %q", unwanted)
 		}
+	}
+}
+
+// G-P5: a Queen-shaped page renders the Tour map section after the cards,
+// with the exact intro sentence, the containers map.js fills, Leaflet with
+// its integrity hash, and the existing card heading unchanged.
+func TestArtistPageRendersTourMap(t *testing.T) {
+	artist := groupie.Artist{
+		ID: 1, Name: "Queen", ImageURL: "/static/images/artist-placeholder.svg",
+		Concerts: []groupie.ConcertGroup{
+			{LocationKey: "nagoya-japan", Dates: []time.Time{time.Date(2019, time.January, 30, 0, 0, 0, 0, time.UTC)}},
+			{LocationKey: "los_angeles-usa", Dates: []time.Time{time.Date(2019, time.August, 20, 0, 0, 0, 0, time.UTC)}},
+		},
+	}
+	finder := &fakeArtistFinder{artists: map[int]groupie.Artist{artist.ID: artist}}
+	handler := &artistHandler{finder: finder, templates: artistTestTemplates(t)}
+	response := httptest.NewRecorder()
+
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/artists/1", nil))
+
+	assertArtistHTMLResponse(t, response, http.StatusOK)
+	body := response.Body.String()
+	for _, want := range []string{
+		`<h2 id="map-heading">Tour map</h2>`,
+		`<p class="map-intro">Each pin is a concert location. Each coloured arrow is one move between concerts; the numbered legend shows the order. Click the map to zoom with the scroll wheel, or click a stop above to jump there.</p>`,
+		`id="concert-map"`, `id="tour-legs"`, `id="map-status"`,
+		`<noscript><p>Turn on JavaScript to see the map.</p></noscript>`,
+		`integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg=="`,
+		`<script src="/static/js/map.js" defer></script>`,
+		`data-location="nagoya-japan"`,
+		`<time datetime="2019-01-30" data-stop="1">Jan 30, 2019</time>`,
+		`<h3>Nagoya, Japan</h3>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("artist HTML is missing %q", want)
+		}
+	}
+	// D9: the map comes after "Every stop", and Leaflet before map.js.
+	if strings.Index(body, `id="concert-map"`) < strings.Index(body, "Every stop") {
+		t.Error("Tour map section comes before Every stop")
+	}
+	if strings.Index(body, "leaflet.js") > strings.Index(body, "/static/js/map.js") {
+		t.Error("map.js is loaded before leaflet.js")
 	}
 }

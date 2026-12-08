@@ -35,10 +35,10 @@
         {{if .Artist.Concerts}}
         <ol class="concert-list">
             {{range .Artist.Concerts}}
-            <li class="concert-card">
+            <li class="concert-card" data-location="{{.LocationKey}}">
                 <h3>{{.Location}}</h3>
                 <ul class="concert-dates">
-                    {{range .Dates}}<li>{{.Text}}</li>{{end}}
+                    {{range .Dates}}<li><time datetime="{{.DateTime}}" data-stop="{{.Stop}}">{{.Text}}</time></li>{{end}}
                 </ul>
             </li>
             {{end}}
@@ -50,5 +50,22 @@
         </div>
         {{end}}
     </section>
+    {{if .Artist.Concerts}}
+    <section class="map-section" aria-labelledby="map-heading">
+        <h2 id="map-heading">Tour map</h2>
+        <p class="map-intro">Each pin is a concert location. Each coloured arrow is one move between concerts; the numbered legend shows the order. Click the map to zoom with the scroll wheel, or click a stop above to jump there.</p>
+        <div id="concert-map" class="concert-map"></div>
+        <ol id="tour-legs" class="tour-legs"></ol>
+        <p id="map-status" class="map-status" role="status"></p>
+        <noscript><p>Turn on JavaScript to see the map.</p></noscript>
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"
+            integrity="sha512-Zcn6bjR/8RZbLEpLIeOwNtzREBAJnUKESxces60Mpoj+2okopSAcSUIUOseddDm0cxnGQzxIR7vJgsLZbdLE3w=="
+            crossorigin="anonymous">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"
+            integrity="sha512-BwHfrr4c9kmRkLw6iXFdzcdWV/PGkVgiIyIWLLlTSXzWQzxuSg4DiQUCpauz/EWjgk5TYQqX/kvn9pG1NpYfqg=="
+            crossorigin="anonymous" defer></script>
+        <script src="/static/js/map.js" defer></script>
+    </section>
+    {{end}}
 </div>
 {{end}}
