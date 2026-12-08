@@ -7,6 +7,7 @@ import (
 	"groupie-tracker/internal/groupie"
 	"log"
 	"net/http"
+	"slices"
 )
 
 // Locator turns a catalogue location key into coordinates. *groupie.Geocoder
@@ -45,7 +46,24 @@ func NewGeocodeHandler(locations LocationLister, locator Locator, logger *log.Lo
 			return
 		}
 
-		key := r.URL.Query().Get("location")
+		// Indexed, not Get: Get returns only the first value, so a repeated
+		// location would pass unseen. The length check comes first so
+		// values[0] is never read from an empty slice.
+		values := r.URL.Query()["location"]
+
+		if len(values) != 1 || values[0] == "" {
+			http.Error(w, "Bad Request", http.StatusBadRequest)
+			return
+		}
+		key := values[0]
+
+		// Not an open proxy: only exact catalogue keys reach the geocoder.
+		// No case or space normalising; map.js always sends the exact key.
+		if !slices.Contains(locations.FilterOptions().Locations, key) {
+			http.Error(w, "Not Found", http.StatusNotFound)
+			return
+		}
+
 		coords, err := locator.Locate(r.Context(), key) // r.Context() ends when the visitor leaves, so the wait for the slot stops too
 		if err != nil {
 			return

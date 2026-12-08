@@ -93,3 +93,71 @@ func TestGeocodeRejectsNonGet(t *testing.T) {
 		t.Errorf("locator called %d times, want 0", locator.calls)
 	}
 }
+
+// G-H2…G-H4: the handler needs exactly one non-empty location; anything else
+// is answered with 400 and never reaches the geocoder.
+func TestGeocodeRejectsBadLocationParameter(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		target string
+	}{
+		{name: "G-H2 missing location", target: "/api/geocode"},
+		{name: "G-H3 empty location", target: "/api/geocode?location="},
+		{name: "G-H4 repeated location", target: "/api/geocode?location=nagoya-japan&location=los_angeles-usa"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			locations := &fakeLocations{keys: []string{"nagoya-japan", "los_angeles-usa"}}
+			locator := &fakeLocator{coords: groupie.Coordinates{Lat: 35.1815, Lon: 136.9066}}
+			handler, err := NewGeocodeHandler(locations, locator, log.New(io.Discard, "", 0))
+			if err != nil {
+				t.Fatalf("NewGeocodeHandler() error = %v", err)
+			}
+
+			response := get(t, handler, tt.target)
+
+			if response.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d", response.Code, http.StatusBadRequest)
+			}
+			if got, want := response.Body.String(), "Bad Request\n"; got != want {
+				t.Errorf("body = %q, want %q", got, want)
+			}
+			if locator.calls != 0 {
+				t.Errorf("locator called %d times, want 0", locator.calls)
+			}
+		})
+	}
+}
+
+// G-H5, G-H6: only exact catalogue keys reach the geocoder, so the endpoint
+// is not an open proxy to Nominatim. Keys are case-sensitive: NAGOYA-JAPAN
+// is not nagoya-japan.
+func TestGeocodeRejectsKeysOutsideCatalogue(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		target string
+	}{
+		{name: "G-H5 unknown key", target: "/api/geocode?location=nowhere-zz"},
+		{name: "G-H6 key in another case", target: "/api/geocode?location=NAGOYA-JAPAN"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			locations := &fakeLocations{keys: []string{"nagoya-japan", "los_angeles-usa"}}
+			locator := &fakeLocator{coords: groupie.Coordinates{Lat: 35.1815, Lon: 136.9066}}
+			handler, err := NewGeocodeHandler(locations, locator, log.New(io.Discard, "", 0))
+			if err != nil {
+				t.Fatalf("NewGeocodeHandler() error = %v", err)
+			}
+
+			response := get(t, handler, tt.target)
+
+			if response.Code != http.StatusNotFound {
+				t.Fatalf("status = %d, want %d", response.Code, http.StatusNotFound)
+			}
+			if got, want := response.Body.String(), "Not Found\n"; got != want {
+				t.Errorf("body = %q, want %q", got, want)
+			}
+			if locator.calls != 0 {
+				t.Errorf("locator called %d times, want 0", locator.calls)
+			}
+		})
+	}
+}
