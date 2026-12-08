@@ -20,11 +20,18 @@
 .concert-card h3 { margin: 0; font-size: 0.95rem; }
 .concert-dates { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; margin: 0.2rem 0 0; padding: 0; color: var(--muted); list-style: none; font-size: 0.85rem; }
 .artist-content .empty-state { text-align: left; }
+.concert-map { height: 420px; background: var(--surface); border: 1px solid var(--line); border-radius: 0.85rem; overflow: hidden;}
+.map-intro { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.85rem; }
+.map-status { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.85rem; }
+.tour-legs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.8rem 0 0; padding: 0; list-style: none; }
+.tour-legs li { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; font-size: 0.85rem; }
+.leg-chip { width: 1.2rem; height: 0.3rem; border-radius: 999px;}
 
 @media (max-width: 680px) {
     .artist-overview { align-items: flex-start; gap: 1rem; }
     .artist-image { width: min(140px, 35vw); }
     .artist-facts { gap: 0.8rem 1.3rem; }
     .concert-list { grid-template-columns: 1fr; }
+    .concert-map { height: 320px;}
 }
 @media (max-width: 440px) { .artist-overview { flex-direction: column; } .artist-image { width: 170px; } }
