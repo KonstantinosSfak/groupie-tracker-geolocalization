@@ -74,6 +74,30 @@ func run() error {
 		return fmt.Errorf("wrong config: %w", err)
 	}
 
+	keys := catalogue.FilterOptions().Locations
+	known := 0
+	for _, key := range keys {
+		if _, ok := cached[key]; ok {
+			known++
+		}
+	}
+
+	logger.Printf("geocoding warm-up: %d of %d locations already cached", known, len(keys))
+
+	// The warm-up runs in the background: the server starts listening at once
+	// and visitors go first (WarmUp waits for them). It stops when ctx is
+	// canceled; warmUpDone is closed when it has returned.
+	warmUpDone := make(chan struct{})
+	go func() {
+		defer close(warmUpDone)
+		report := geocoder.WarmUp(ctx, keys)
+		if ctx.Err() != nil {
+			logger.Print("geocoding warm-up stopped")
+		} else {
+			logger.Printf("geocoding warm-up done: %d found, %d not found, %d failed", report.Found, report.NotFound, report.Failed)
+		}
+	}()
+
 	handler, err := web.NewHandler(templates, catalogue, geocoder, "web/static", logger)
 	if err != nil {
 		return err
@@ -106,5 +130,8 @@ func run() error {
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("shutdown: %w", err)
 	}
+	// Wait for the warm-up so the process never exits in the middle of
+	// writing geocache.json.
+	<-warmUpDone
 	return nil
 }

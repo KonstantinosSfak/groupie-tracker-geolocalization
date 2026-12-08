@@ -149,7 +149,7 @@ Expected `#tour-legs` rows, in order (`<n>. <Place> → <Place>`):
 | Policy | M6 | Click card `6 Osaka, Japan` | page scrolls to the Tour map; map flies to pin 6 (Osaka) at zoom 8 and opens its popup | manual |
 | Policy | M7 | DevTools: block `/api/geocode?location=nagoya-japan`, reload Queen | status `Placed 7 of 8 locations. Not found: Nagoya, Japan.`; 7 pins; legs skip Nagoya | manual |
 | Policy | M8 | Block the Leaflet script URL / disable JS | `The map could not be loaded.` / `Turn on JavaScript to see the map.`; "Every stop" cards visible as before | manual |
-| Policy | M9 | Restart with `geocache.json` present | log `geocoding warm-up: 189 of 189 locations already cached`; no Nominatim calls | manual |
+| Policy | M9 | Restart with `geocache.json` present | log `geocoding warm-up: 193 of 193 locations already cached`; no Nominatim calls | manual |
 | Policy | M10 | Ctrl-C during warm-up | log `geocoding warm-up stopped`; process exits; `geocache.json` is valid JSON | manual |
 | Policy | M13 | Imagine Dragons (15 legs) | leg 9 reuses leg 1's colour; no two consecutive legs share a colour | manual |
 | Policy | M12 | Compare the map section with the rest of `/artists/1` | dark tiles; numbered pins in accent `#e07bff`, numbers match the cards; popups, zoom buttons and legend pills use the site's surface/line colours, fonts and radii; no white Leaflet defaults visible | manual |

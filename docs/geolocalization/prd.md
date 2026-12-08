@@ -13,7 +13,7 @@ Extends the existing Groupie Tracker (baseline: [README](../../README.md), [PRD]
 ```sh
 go run ./cmd/groupie-tracker
 ```
-Open `http://localhost:8080`, search an artist, open its page. Needs internet for the Groupie API, Nominatim, Leaflet and map tiles. First start ever: the site works at once; the warm-up finishes in about 3–4 minutes (189 locations, 1 request/s).
+Open `http://localhost:8080`, search an artist, open its page. Needs internet for the Groupie API, Nominatim, Leaflet and map tiles. First start ever: the site works at once; the warm-up finishes in about 3–4 minutes (193 locations, 1 request/s).
 
 ## Input / output
 | Item | Spec | Source |
