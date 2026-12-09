@@ -118,6 +118,6 @@ Policy defaults (keep unless you change them):
 6. Not-found keys remembered until restart, not saved; errors never cached.
 7. Timeout 5 s; interval 1 s; priority poll 100 ms; zoom 8 on card click.
 8. `geocache.json` in the repo root; invalid file → ignored with a log line.
-9. Darkened OSM tiles via CSS filter; if they look poor, try CARTO's dark tiles (check its terms first).
+9. Darkened OSM tiles via CSS filter. Not CARTO's dark tiles: checked 2026-12-09, `basemaps.cartocdn.com/dark_all` now answers every tile with an "API KEY REQUIRED" image, and an API key breaks D1.
 10. `User-Agent`: `groupie-tracker-geolocalization/1.0 (Zone01 student project)`, no email.
 11. Teammates' files changed minimally (`foundation.go`, `main.go`, two router tests).

@@ -21,6 +21,7 @@
 .concert-dates { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; margin: 0.2rem 0 0; padding: 0; color: var(--muted); list-style: none; font-size: 0.85rem; }
 .artist-content .empty-state { text-align: left; }
 .concert-map { height: 420px; background: var(--surface); border: 1px solid var(--line); border-radius: 0.85rem; overflow: hidden;}
+.concert-map .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.5); }
 .map-intro { margin: 0 0 0.8rem; color: var(--muted); font-size: 0.85rem; }
 .map-status { margin: 0.6rem 0 0; color: var(--muted); font-size: 0.85rem; }
 .tour-legs { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.8rem 0 0; padding: 0; list-style: none; }
