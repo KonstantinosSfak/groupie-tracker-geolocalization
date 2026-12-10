@@ -24,16 +24,25 @@
 
     // ---- status line ----
 
+    /**
+     * setStatus shows text in the #map-status line (a role="status" live
+     * region, so screen readers announce it). textContent, never HTML.
+     * @param {string} text
+     */
     function setStatus(text) {
         status.textContent = text;
     }
 
     // ---- one location ----
 
-    // pinIcon draws the site logo's pin with the card number on it. The
-    // viewBox ends just under the pin's tip, so iconAnchor [14, 36] (bottom
-    // middle of the 28 × 36 box) sits exactly on the coordinates. An HTML
-    // string is safe here: it holds only our SVG and our own integer.
+    /**
+     * pinIcon draws the site logo's pin with the card number on it. The
+     * viewBox ends just under the pin's tip, so iconAnchor [14, 36] (bottom
+     * middle of the 28 × 36 box) sits exactly on the coordinates. An HTML
+     * string is safe here: it holds only our SVG and our own integer.
+     * @param {number} number card number shown on the pin
+     * @returns {L.DivIcon}
+     */
     function pinIcon(number) {
         return L.divIcon({
             className: "tour-pin",
@@ -46,9 +55,14 @@
         });
     }
 
-    // popupFor builds a pin's popup from its card: "Stop <n>", the label and
-    // one line per date. Elements filled with textContent, never an HTML
-    // string, so a name from the API can never run as markup (XSS).
+    /**
+     * popupFor builds a pin's popup from its card: "Stop <n>", the label and
+     * one line per date. Elements filled with textContent, never an HTML
+     * string, so a name from the API can never run as markup (XSS).
+     * @param {HTMLElement} card the .concert-card <li>
+     * @param {number} number card number, the same as on the pin
+     * @returns {HTMLDivElement}
+     */
     function popupFor(card, number) {
         const box = document.createElement("div");
         box.className = "pin-popup";
@@ -70,6 +84,13 @@
         return box;
     }
 
+    /**
+     * locate asks /api/geocode for one catalogue key. It never throws: any
+     * non-2xx answer or network error becomes null, so one bad location
+     * cannot stop the others.
+     * @param {string} key location key, e.g. "new_york-usa"
+     * @returns {Promise<{location: string, label: string, lat: number, lon: number} | null>}
+     */
     async function locate(key) {
         try {
             const response = await fetch(ENDPOINT + "?location=" + encodeURIComponent(key));
@@ -80,12 +101,101 @@
         }
     }
 
+    // ---- path ----
+
+    /**
+     * tourStops returns the location key of every concert in tour order:
+     * index n-1 holds stop n. The server's tourOrder numbers the stops
+     * 1…N with no gaps, so each key goes straight to its slot, no sort.
+     * data-stop is a string, hence Number().
+     * @returns {string[]}
+     */
+    function tourStops() {
+        const stops = [];
+        for (const card of cards) {
+            const key = card.dataset.location;
+            for (const time of card.querySelectorAll("time")) {
+                stops[Number(time.dataset.stop) - 1] = key;
+            }
+        }
+        return stops;
+    }
+
+    /**
+     * tourLegs returns the moves between consecutive stops, in tour order.
+     * Stops without coordinates are dropped first, so the path stays
+     * connected around a location that was not found (notes.md, M7). A
+     * stop at the same place as the one before is not a move: no leg.
+     * @param {Map<string, {lat: number, lon: number}>} places coordinates by key
+     * @returns {{from: string, to: string}[]} location keys
+     */
+    function tourLegs(places) {
+        const path = tourStops().filter(key => places.has(key));
+        const legs = [];
+        for (let i = 1; i < path.length; i++) {
+            if (path[i] !== path[i - 1]) {
+                legs.push({from: path[i - 1], to: path[i]});
+            }
+        }
+        return legs;
+    }
+
+    /**
+     * unwrapPath returns the points of the path in tour order: the first
+     * leg's start, then every leg's end. Leaflet draws a line straight in
+     * longitude, so each point's lon is shifted by ±360 (the same place on
+     * the next world copy) until it is within 180° of the point before it;
+     * every leg then takes the short way, e.g. across the Pacific (M4).
+     * `while`, not `if`: the path can drift past ±180, so one shift may
+     * not be enough.
+     * @param {Map<string, {lat: number, lon: number}>} places coordinates by key
+     * @param {{from: string, to: string}[]} legs from tourLegs
+     * @returns {{key: string, lat: number, lon: number}[]}
+     */
+    function unwrapPath(places, legs) {
+        if (legs.length === 0) {
+            return [];
+        }
+        const keys = [legs[0].from];
+        for (const leg of legs) {
+            keys.push(leg.to);
+        }
+        const points = [];
+        for (const key of keys) {
+            const place = places.get(key);
+            let lon = place.lon;
+            const lat = place.lat;
+
+            if (points.length > 0) {
+                const prev = points[points.length - 1].lon;
+                while (lon - prev > 180) {
+                    lon -= 360;
+                }
+                while (lon - prev < -180) {
+                    lon += 360;
+                }
+            }
+            points.push({ key: key, lat: lat, lon: lon });
+        }
+        return points;
+    }
+
+    
+
     // ---- all cards ----
 
+    /**
+     * placeAll fetches the cards one at a time (one request in flight, the
+     * geocoder's rate limit), drops a numbered pin for each found location,
+     * remembers its coordinates by key in places, and keeps the status line
+     * counting finished cards (placed or not found).
+     * @returns {Promise<void>}
+     */
     async function placeAll() {
         const total = cards.length;
         const notFound = [];
         let done = 0;
+        const places = new Map();
 
         for (const card of cards) {
             const key = card.dataset.location;
@@ -100,10 +210,12 @@
                 const tip = document.createElement("span");
                 tip.textContent = label;
                 marker.bindTooltip(tip, { direction: "top" });
+                places.set(key, place);
             }
             done++;
             setStatus("Placing concerts on the map… " + done + " of " + total);
         }
+
         if (notFound.length === 0) {
             setStatus("All " + total + " locations placed.");
         } else {

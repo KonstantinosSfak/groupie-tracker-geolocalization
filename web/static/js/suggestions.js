@@ -25,6 +25,9 @@
 
     // ---- panel ----
 
+    /**
+     * closePanel empties and hides the suggestions and resets the ARIA state.
+     */
     function closePanel() {
         panel.hidden = true;
         panel.innerHTML = "";
@@ -34,6 +37,11 @@
         input.removeAttribute("aria-activedescendant");
     }
 
+    /**
+     * render draws one option button per suggestion (textContent only), or
+     * closes the panel when there are none.
+     * @param {{label: string, category: string}[]} suggestions
+     */
     function render(suggestions) {
         panel.innerHTML = "";
         options = [];
@@ -73,6 +81,11 @@
         input.setAttribute("aria-expanded", "true");
     }
 
+    /**
+     * highlight marks one option as active for keyboard navigation; the index
+     * wraps around at both ends.
+     * @param {number} index
+     */
     function highlight(index) {
         if (options.length === 0) return;
         if (activeIndex > -1) {
@@ -87,9 +100,12 @@
         input.setAttribute("aria-activedescendant", option.id);
     }
 
-    // Choosing a suggestion searches for it with the filters the visitor
-    // already has open, which is why it submits the form rather than
-    // navigating on its own.
+    /**
+     * choose: choosing a suggestion searches for it with the filters the
+     * visitor already has open, which is why it submits the form rather than
+     * navigating on its own.
+     * @param {number} index
+     */
     function choose(index) {
         const option = options[index];
         if (!option) return;
@@ -105,6 +121,11 @@
 
     // ---- fetching ----
 
+    /**
+     * fetchSuggestions asks the server for suggestions. Only the newest query
+     * is shown: older requests are aborted and late answers ignored.
+     * @param {string} query
+     */
     function fetchSuggestions(query) {
         // Abandon anything still in flight: only the newest query matters.
         if (controller) controller.abort();
@@ -128,6 +149,10 @@
             });
     }
 
+    /**
+     * scheduleFetch waits DEBOUNCE_MS after the last keystroke before
+     * fetching; queries shorter than MIN_LENGTH close the panel instead.
+     */
     function scheduleFetch() {
         window.clearTimeout(timer);
         const query = input.value.trim();

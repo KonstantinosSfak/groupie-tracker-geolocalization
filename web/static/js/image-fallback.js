@@ -1,3 +1,8 @@
+/**
+ * showImageFallback swaps a broken artist image for its data-fallback-src.
+ * The attribute is removed first, so a broken fallback cannot loop.
+ * @param {HTMLImageElement} image
+ */
 function showImageFallback(image) {
     const fallback = image.dataset.fallbackSrc;
     if (!fallback) return;
