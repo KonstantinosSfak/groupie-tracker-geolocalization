@@ -30,6 +30,22 @@
 
     // ---- one location ----
 
+    // pinIcon draws the site logo's pin with the card number on it. The
+    // viewBox ends just under the pin's tip, so iconAnchor [14, 36] (bottom
+    // middle of the 28 × 36 box) sits exactly on the coordinates. An HTML
+    // string is safe here: it holds only our SVG and our own integer.
+    function pinIcon(number) {
+        return L.divIcon({
+            className: "tour-pin",
+            html:'<svg viewBox="-9 -10 18 23" aria-hidden="true"><path d="M0 -8.8 C-4.7 -8.8 -8 -5.4 -8 -.7 C-8 4.7 0 12.7 0 12.7 C0 12.7 8 4.7 8 -.7 C8 -5.4 4.7 -8.8 0 -8.8 Z"/></svg>'
+                    + '<span class="tour-pin-number">' + number + '</span>',
+            iconSize: [28, 36],
+            iconAnchor: [14, 36],
+            popupAnchor: [0, -32],
+            tooltipAnchor: [0, -32],
+        });
+    }
+
     // popupFor builds a pin's popup from its card: "Stop <n>", the label and
     // one line per date. Elements filled with textContent, never an HTML
     // string, so a name from the API can never run as markup (XSS).
@@ -78,7 +94,7 @@
             if (place === null) {
                 notFound.push(label);
             } else {
-                const marker = L.marker([place.lat, place.lon]).addTo(map);
+                const marker = L.marker([place.lat, place.lon], { icon: pinIcon(done + 1) }).addTo(map);
                 marker.bindPopup(popupFor(card, done + 1));
 
                 const tip = document.createElement("span");

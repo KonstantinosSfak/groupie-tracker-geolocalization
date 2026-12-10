@@ -36,3 +36,86 @@
     .concert-map { height: 320px;}
 }
 @media (max-width: 440px) { .artist-overview { flex-direction: column; } .artist-image { width: 170px; } }
+
+.tour-pin svg {
+    display: block; width: 100%; height: 100%;
+    fill: var(--accent);
+    stroke: #1f2329; stroke-width: 1;
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / .45));
+}
+
+.tour-pin-number {
+    position: absolute; left: 0; width: 100%; text-align: center;
+    top: 9px;
+    font-size: 0.7rem; line-height: 1; font-weight: 700; color: #1f2329;
+}
+
+.concert-map .leaflet-popup-content-wrapper {
+    background: var(--surface-raised); border: 1px solid var(--line); border-radius: 0.85rem; color: var(--text);
+}
+
+.concert-map .leaflet-popup-tip {
+    background: var(--surface-raised);
+}
+
+.concert-map .leaflet-popup a.leaflet-popup-close-button {
+    color: var(--muted);
+}
+
+.concert-map .leaflet-popup a.leaflet-popup-close-button:hover,
+.concert-map .leaflet-popup a.leaflet-popup-close-button:focus {
+    color: var(--text);
+}
+
+.concert-map .pin-stop {
+    font-size: 0.75rem; text-transform: uppercase; color: var(--accent); margin: 0;
+}
+
+.concert-map .pin-label {
+    font-weight: 700; color: var(--text); margin: 0;
+}
+
+.concert-map .pin-date {
+    color: var(--muted); font-size: 0.85rem; margin: 0;
+}
+
+.concert-map .leaflet-tooltip {
+    background: var(--surface-raised);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    font-size: 0.8rem;
+}
+
+.concert-map .leaflet-tooltip-top::before {
+    border-top-color: var(--surface-raised);
+}
+
+.concert-map .leaflet-bar a {
+    background: var(--surface);
+    color: var(--text);
+    border-bottom-color: var(--line);
+}
+
+.concert-map .leaflet-bar a:hover,
+.concert-map .leaflet-bar a:focus {
+    background: var(--surface-raised);
+}
+
+.concert-map .leaflet-bar a.leaflet-disabled {
+    background: var(--surface);
+    color: var(--muted);
+}
+
+.concert-map .leaflet-bar.leaflet-control {
+    border: 1px solid var(--line);
+}
+
+.concert-map .leaflet-control.leaflet-control-attribution {
+    background: var(--surface);
+    color: var(--muted);
+}
+
+.concert-map .leaflet-control-attribution a {
+    color: var(--text);
+}
