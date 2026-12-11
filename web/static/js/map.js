@@ -134,7 +134,7 @@
         const legs = [];
         for (let i = 1; i < path.length; i++) {
             if (path[i] !== path[i - 1]) {
-                legs.push({from: path[i - 1], to: path[i]});
+                legs.push({ from: path[i - 1], to: path[i] });
             }
         }
         return legs;
@@ -180,8 +180,6 @@
         return points;
     }
 
-    
-
     // ---- all cards ----
 
     /**
@@ -196,6 +194,7 @@
         const notFound = [];
         let done = 0;
         const places = new Map();
+        const markers = new Map();
 
         for (const card of cards) {
             const key = card.dataset.location;
@@ -210,10 +209,23 @@
                 const tip = document.createElement("span");
                 tip.textContent = label;
                 marker.bindTooltip(tip, { direction: "top" });
+                markers.set(key, marker);
                 places.set(key, place);
             }
             done++;
             setStatus("Placing concerts on the map… " + done + " of " + total);
+        }
+
+        const legs = tourLegs(places);
+        const points = unwrapPath(places, legs);
+
+        // Move each pin to its unwrapped point, so every leg ends on its pin
+        // and not on another copy of the world 360° away (e.g. Los Angeles
+        // after Nagoya). places and markers share the same keys, so get()
+        // always finds a pin.
+        for (const point of points) {
+            const marker = markers.get(point.key);
+            marker.setLatLng([point.lat, point.lon]);
         }
 
         if (notFound.length === 0) {
