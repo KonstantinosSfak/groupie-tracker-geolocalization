@@ -119,3 +119,7 @@
 .concert-map .leaflet-control-attribution a {
     color: var(--text);
 }
+
+.concert-map .leg-halo {
+    stroke: var(--bg);
+}

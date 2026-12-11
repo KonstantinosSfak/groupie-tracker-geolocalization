@@ -21,6 +21,11 @@
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
     map.setView([20, 0], 2);
     const ENDPOINT = "/api/geocode";
+    // Leg colours (notes.md D10): leg i uses PALETTE[i % 8]. Neighbours in
+    // this order are very different, and so are the last and the first, so
+    // two consecutive legs never share a colour, even after the wrap. Keep
+    // the order when changing a colour.
+    const PALETTE = ["#e07bff", "#4fd1c5", "#f6c35b", "#6cb6ff", "#ff7a85", "#9be37a", "#ff9bd2", "#ffa25c"];
 
     // ---- status line ----
 
@@ -186,7 +191,8 @@
      * placeAll fetches the cards one at a time (one request in flight, the
      * geocoder's rate limit), drops a numbered pin for each found location,
      * remembers its coordinates by key in places, and keeps the status line
-     * counting finished cards (placed or not found).
+     * counting finished cards (placed or not found). When every card is
+     * done, it moves the pins onto the unwrapped path and draws each leg.
      * @returns {Promise<void>}
      */
     async function placeAll() {
@@ -226,6 +232,16 @@
         for (const point of points) {
             const marker = markers.get(point.key);
             marker.setLatLng([point.lat, point.lon]);
+        }
+
+        // One leg = two lines on the same ends: a wide dark halo (.leg-halo,
+        // --bg in artist.css) under the coloured line, so every leg stays
+        // readable on the tiles. Leaflet stacks lines in the order they are
+        // added, so the halo goes first. Leg i runs from points[i] to points[i + 1].
+        for (let i = 0; i < legs.length; i++) {
+            const ends = [[points[i].lat, points[i].lon], [points[i + 1].lat, points[i + 1].lon]];
+            L.polyline(ends, { className: "leg-halo", weight: 7 }).addTo(map);
+            L.polyline(ends, { color: PALETTE[i % 8], weight: 3 }).addTo(map);
         }
 
         if (notFound.length === 0) {
