@@ -18,6 +18,8 @@
 .concert-card { position: relative; padding: 0.8rem 1rem 0.8rem 3.1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.85rem; counter-increment: stops; }
 .concert-card::before { content: counter(stops); position: absolute; left: 1rem; top: 0.85rem; color: var(--accent); font-weight: 700; }
 .concert-card h3 { margin: 0; font-size: 0.95rem; }
+.concert-card[role="button"] { cursor: pointer; }
+.concert-card[role="button"]:hover, .concert-card[role="button"]:focus-visible { border-color: var(--accent); }
 .concert-dates { display: flex; flex-wrap: wrap; gap: 0.15rem 0.7rem; margin: 0.2rem 0 0; padding: 0; color: var(--muted); list-style: none; font-size: 0.85rem; }
 .artist-content .empty-state { text-align: left; }
 .concert-map { height: 420px; background: var(--surface); border: 1px solid var(--line); border-radius: 0.85rem; overflow: hidden;}

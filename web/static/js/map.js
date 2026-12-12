@@ -16,10 +16,15 @@
     }
 
     // ---- map ----
-    // OSM tile policy: this exact tile URL and a visible attribution. The
-    // world view is temporary until the pins are placed (fitBounds, step 15).
-    const map = L.map("concert-map");
+    // The wheel scrolls the page until the visitor clicks the map (prd.md
+    // §Zoom): otherwise scrolling down the long artist page would get
+    // stuck zooming the map as soon as the pointer passes over it.
+    const map = L.map("concert-map", { scrollWheelZoom: false });
+    map.once("click", () => map.scrollWheelZoom.enable());
+    // OSM tile policy: this exact tile URL and a visible attribution.
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
+    // The whole world while the pins load; placeAll then fits the view to
+    // the pins. It stays as the fallback when no location is found.
     map.setView([20, 0], 2);
     const ENDPOINT = "/api/geocode";
     // Leg colours (notes.md D10): leg i uses PALETTE[i % 8]. Neighbours in
@@ -230,14 +235,56 @@
         return points;
     }
 
+    // ---- card click ----
+
+    /**
+     * goToStop shows one pin from its card: it scrolls the page so the map
+     * is in the middle of the screen, flies the map to the pin at zoom 8
+     * (notes.md) and, once the flight has landed ("moveend"), opens the
+     * pin's popup. Opening it earlier would let the popup's own auto-pan
+     * fight the flight. The "moveend" listener is added before flyTo, so it
+     * is already waiting when the move ends.
+     * @param {L.Marker} marker the card's pin
+     */
+    function goToStop(marker) {
+        const element = map.getContainer();
+        element.scrollIntoView({ block: "center" });
+        map.once("moveend", () => marker.openPopup());
+        map.flyTo(marker.getLatLng(), 8);
+    }
+
+    /**
+     * makeClickable turns a card whose pin exists into a button for that
+     * pin (notes.md): tabindex 0 puts it in the Tab order, role="button"
+     * makes screen readers announce it as a button, and a click or
+     * Enter/Space calls goToStop. Space would also scroll the page, so its
+     * default action is prevented. Only cards with a pin get this, so no
+     * card is a button that does nothing; without JS the cards stay plain.
+     * @param {HTMLElement} card the .concert-card <li>
+     * @param {L.Marker} marker the card's pin
+     */
+    function makeClickable(card, marker) {
+        card.tabIndex = 0;
+        card.setAttribute("role", "button");
+        card.addEventListener("click", () => goToStop(marker));
+        card.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                goToStop(marker);
+            }
+        });
+    }
+
     // ---- all cards ----
 
     /**
      * placeAll fetches the cards one at a time (one request in flight, the
      * geocoder's rate limit), drops a numbered pin for each found location,
-     * remembers its coordinates by key in places, and keeps the status line
-     * counting finished cards (placed or not found). When every card is
-     * done, it moves the pins onto the unwrapped path and draws each leg.
+     * makes that card a button for its pin, remembers its coordinates by key
+     * in places, and keeps the status line counting finished cards (placed
+     * or not found). When every card is done, it moves the pins onto the
+     * unwrapped path, draws each leg with its arrow and legend row, and fits
+     * the view to the pins.
      * @returns {Promise<void>}
      */
     async function placeAll() {
@@ -262,6 +309,7 @@
                 marker.bindTooltip(tip, { direction: "top" });
                 markers.set(key, marker);
                 places.set(key, place);
+                makeClickable(card, marker);
             }
             done++;
             setStatus("Placing concerts on the map… " + done + " of " + total);
@@ -307,6 +355,20 @@
             const from = places.get(legs[i].from).label.split(", ")[0];
             const to = places.get(legs[i].to).label.split(", ")[0];
             legend.appendChild(legendRow(i + 1, colour, from, to));
+        }
+
+        // Fit the view to every pin at its moved position, so a Pacific tour
+        // is framed around the Pacific. padding keeps room for the 36 px pins
+        // at the edges; maxZoom 8 stops a single pin (a box with no size)
+        // from zooming to street level. No pin = an empty box = not valid:
+        // the world view stays.
+        const box = L.latLngBounds([]);
+        for (const marker of markers.values()) {
+            box.extend(marker.getLatLng());
+        }
+
+        if (box.isValid()) {
+            map.fitBounds(box, { padding: [40, 40], maxZoom: 8 });
         }
 
         if (notFound.length === 0) {
