@@ -8,7 +8,8 @@
     // ---- page elements ----
     const status = document.getElementById("map-status");
     const cards = document.querySelectorAll(".concert-card[data-location]");
-    if (!status || cards.length === 0) return;
+    const legend = document.getElementById("tour-legs");
+    if (!status || !legend || cards.length === 0) return;
     if (typeof L === "undefined") {
         setStatus("The map could not be loaded.");
         return;
@@ -108,6 +109,29 @@
             box.appendChild(date);
         }
         return box;
+    }
+
+    /**
+     * legendRow builds one legend row: a chip in the leg's colour, then
+     * "<n>. <From> → <To>" (notes.md). Elements filled with textContent,
+     * never an HTML string, so a place name from the API can never run as
+     * markup (XSS).
+     * @param {number} number leg number, 1-based (leg i is row i + 1)
+     * @param {string} colour leg colour from PALETTE
+     * @param {string} from place where the leg starts, e.g. "Manchester"
+     * @param {string} to place where the leg ends, e.g. "Aarhus"
+     * @returns {HTMLLIElement}
+     */
+    function legendRow(number, colour, from, to) {
+        const row = document.createElement("li");
+        const chip = document.createElement("span");
+        chip.className = "leg-chip";
+        chip.style.background = colour;
+        row.appendChild(chip);
+        const text = document.createElement("span");
+        text.textContent = number + ". " + from + " → " + to;
+        row.appendChild(text);
+        return row;
     }
 
     /**
@@ -279,6 +303,10 @@
             const midY = (a.y + b.y) / 2;
             const mid = map.unproject([midX, midY], zoom);
             L.marker(mid, { icon: arrowIcon(colour, angle), interactive: false, keyboard: false }).addTo(map);
+
+            const from = places.get(legs[i].from).label.split(", ")[0];
+            const to = places.get(legs[i].to).label.split(", ")[0];
+            legend.appendChild(legendRow(i + 1, colour, from, to));
         }
 
         if (notFound.length === 0) {

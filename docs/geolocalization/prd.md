@@ -98,7 +98,7 @@ internal/web/middleware_security_test.go changed: expect the new value
 - Comments explain contracts and why (rate limit, priority, cache file, wrapping, ordering).
 
 ## Edge cases
-- Revisits: `new_york-usa` twice in a row for ACDC → no leg, no arrow for that step; Imagine Dragons returns to Mexico City, Las Vegas, California, Riyadh → each return is a new leg.
+- Revisits: `new_york-usa` twice in a row for ACDC → no leg, no arrow for that step; Imagine Dragons returns to Las Vegas, California, Riyadh → each return is a new leg; its two Mexico City dates in a row draw no leg.
 - Same-date stops: Imagine Dragons `22-09-2018` del_mar-usa and las_vegas-usa → del_mar first.
 - Pacific crossings: Queen Nagoya → Los Angeles and North Carolina → Saitama.
 - Region-level keys (`california-usa`, `georgia-usa`, …) → the geocoder's region result.

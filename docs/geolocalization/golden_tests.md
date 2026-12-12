@@ -151,7 +151,7 @@ Expected `#tour-legs` rows, in order (`<n>. <Place> → <Place>`):
 | Policy | M8 | Block the Leaflet script URL / disable JS | `The map could not be loaded.` / `Turn on JavaScript to see the map.`; "Every stop" cards visible as before | manual |
 | Policy | M9 | Restart with `geocache.json` present | log `geocoding warm-up: 193 of 193 locations already cached`; no Nominatim calls | manual |
 | Policy | M10 | Ctrl-C during warm-up | log `geocoding warm-up stopped`; process exits; `geocache.json` is valid JSON | manual |
-| Policy | M13 | Imagine Dragons (15 legs) | leg 9 reuses leg 1's colour; no two consecutive legs share a colour | manual |
+| Policy | M13 | Imagine Dragons (14 legs) | leg 9 reuses leg 1's colour; no two consecutive legs share a colour | manual |
 | Policy | M12 | Compare the map section with the rest of `/artists/1` | dark tiles; numbered pins in accent `#e07bff`, numbers match the cards; popups, zoom buttons and legend pills use the site's surface/line colours, fonts and radii; no white Leaflet defaults visible | manual |
 | Policy | M11 | ACDC, click the New York pin | popup lines `Stop 4`, `New York, USA`, `Sep 11, 2016`, `Sep 14, 2016` | manual |
 | Policy | M14 | Desktop: hover the Queen Osaka pin; then Tab to a pin | label `Osaka, Japan` above the pin, gone when the mouse leaves; same label on keyboard focus; on a phone, a tap opens the popup | manual |
