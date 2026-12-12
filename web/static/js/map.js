@@ -51,12 +51,33 @@
     function pinIcon(number) {
         return L.divIcon({
             className: "tour-pin",
-            html:'<svg viewBox="-9 -10 18 23" aria-hidden="true"><path d="M0 -8.8 C-4.7 -8.8 -8 -5.4 -8 -.7 C-8 4.7 0 12.7 0 12.7 C0 12.7 8 4.7 8 -.7 C8 -5.4 4.7 -8.8 0 -8.8 Z"/></svg>'
+            html: '<svg viewBox="-9 -10 18 23" aria-hidden="true"><path d="M0 -8.8 C-4.7 -8.8 -8 -5.4 -8 -.7 C-8 4.7 0 12.7 0 12.7 C0 12.7 8 4.7 8 -.7 C8 -5.4 4.7 -8.8 0 -8.8 Z"/></svg>'
                     + '<span class="tour-pin-number">' + number + '</span>',
             iconSize: [28, 36],
             iconAnchor: [14, 36],
             popupAnchor: [0, -32],
             tooltipAnchor: [0, -32],
+        });
+    }
+
+    /**
+     * arrowIcon draws a small triangle in a leg's colour, centred on the
+     * leg's midpoint (iconAnchor [9, 9] is the middle of the 18 × 18 box).
+     * The triangle is drawn pointing right, so angle 0 = right, the same as
+     * Math.atan2. The rotation goes on the inner <svg>, not on the icon's
+     * outer box: Leaflet moves that box into place with its own transform,
+     * and a second transform there would overwrite it. An HTML string is
+     * safe here: it holds only a PALETTE colour and our own number.
+     * @param {string} colour leg colour, e.g. "#e07bff"
+     * @param {number} angle direction in radians (0 = right, clockwise on screen)
+     * @returns {L.DivIcon}
+     */
+    function arrowIcon(colour, angle) {
+        return L.divIcon({
+            className: "leg-arrow",
+            html: '<svg viewBox="-6 -6 12 12" aria-hidden="true" style="transform: rotate(' + angle + 'rad)"><path d="M5 0 L-4 -4.5 L-4 4.5 Z" fill="' + colour + '"/></svg>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
         });
     }
 
@@ -234,14 +255,30 @@
             marker.setLatLng([point.lat, point.lon]);
         }
 
+        const zoom = map.getZoom();
         // One leg = two lines on the same ends: a wide dark halo (.leg-halo,
         // --bg in artist.css) under the coloured line, so every leg stays
         // readable on the tiles. Leaflet stacks lines in the order they are
         // added, so the halo goes first. Leg i runs from points[i] to points[i + 1].
         for (let i = 0; i < legs.length; i++) {
+            const colour = PALETTE[i % 8];
             const ends = [[points[i].lat, points[i].lon], [points[i + 1].lat, points[i + 1].lon]];
             L.polyline(ends, { className: "leg-halo", weight: 7 }).addTo(map);
-            L.polyline(ends, { color: PALETTE[i % 8], weight: 3 }).addTo(map);
+            L.polyline(ends, { color: colour, weight: 3 }).addTo(map);
+
+            // Arrow: measured on the flat map in pixels (Web Mercator), not in
+            // lat/lon, so it sits on the drawn line and points along it. A zoom
+            // step only doubles every pixel, so angle and place never change:
+            // computed once.
+            const a = map.project(ends[0], zoom);
+            const b = map.project(ends[1], zoom);
+            const dy = b.y - a.y;
+            const dx = b.x - a.x;
+            const angle = Math.atan2(dy, dx);
+            const midX = (a.x + b.x) / 2;
+            const midY = (a.y + b.y) / 2;
+            const mid = map.unproject([midX, midY], zoom);
+            L.marker(mid, { icon: arrowIcon(colour, angle), interactive: false, keyboard: false }).addTo(map);
         }
 
         if (notFound.length === 0) {

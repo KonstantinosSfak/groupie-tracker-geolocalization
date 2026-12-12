@@ -123,3 +123,12 @@
 .concert-map .leg-halo {
     stroke: var(--bg);
 }
+
+.concert-map .leg-arrow svg {
+    display: block; width: 100%; height: 100%;
+}
+
+.concert-map .leg-arrow path {
+    stroke: var(--bg);
+    stroke-width: 1.5;
+}
