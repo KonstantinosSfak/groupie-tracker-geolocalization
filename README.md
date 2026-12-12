@@ -59,9 +59,12 @@ into coordinates with OpenStreetMap's Nominatim geocoder (at most one request
 per second; if `place, country` finds nothing it retries `place`). At startup a
 background warm-up geocodes all locations once and saves them to
 `geocache.json`, so later starts are instant; visitors' locations go first.
-The browser (Leaflet) shows a pin per location and one coloured arrow per move
-between concerts, in date order, with a legend and zoom. Pins carry the same
-numbers as the "Every stop" cards; clicking a card jumps to its pin.
+The browser (Leaflet) shows a pin per location and one coloured line with an
+arrow for each move between concerts, in date order (across the Pacific the
+short way), with a legend and zoom. Pins carry the same numbers as the "Every
+stop" cards; clicking a card jumps to its pin. A location the geocoder can't
+find is named under the map and the path skips it; without JavaScript the page
+still lists every stop.
 
 | Route | Purpose |
 |---|---|
@@ -71,5 +74,3 @@ Try it: search "Queen" on `/` and open the card. Delete `geocache.json` to
 watch the geocoding happen again (about 3–4 minutes in the background).
 Needs internet for geocoding and map tiles; tests never call Nominatim.
 Details: [PRD](docs/geolocalization/prd.md), [tests](docs/geolocalization/golden_tests.md).
-
-> Written before implementation — verify commands and output once the program works.
