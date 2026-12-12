@@ -60,12 +60,12 @@ No official comparator exists; the audit is manual in a browser.
 **Pre-submission:** read every audit question aloud and answer it as the auditor would, with the app open (Functional, General, Basic, Social). Prepare a sentence for each Social question.
 
 ## Final review checklist
-- [ ] `gofmt -l .` prints nothing; `go vet ./...` clean.
-- [ ] `go test ./...` and `go test -race ./...` pass (all existing tests too).
-- [ ] Endpoint statuses and bodies exactly as in golden_tests.md.
-- [ ] No panics, no debug `fmt.Println`/`console.log`; warm-up logs only its start and summary lines.
-- [ ] No API key, no coordinate table, no live-service calls in tests.
-- [ ] Nominatim: ≤ 1 request/s across warm-up, visitors and retries; real `User-Agent`; map shows OSM attribution.
-- [ ] `geocache.json` and scratch files not committed; `git status` shows only intended files.
-- [ ] Existing pages unchanged (R rows).
-- [ ] README.md `## Geolocalization` updated to the real program; verify note removed.
+- [x] `gofmt -l .` prints nothing; `go vet ./...` clean.
+- [x] `go test ./...` and `go test -race ./...` pass (all existing tests too).
+- [x] Endpoint statuses and bodies exactly as in golden_tests.md.
+- [x] No panics, no debug `fmt.Println`/`console.log`; warm-up logs only its start and summary lines.
+- [x] No API key, no coordinate table, no live-service calls in tests.
+- [x] Nominatim: ≤ 1 request/s across warm-up, visitors and retries; real `User-Agent`; map shows OSM attribution.
+- [x] `geocache.json` and scratch files not committed; `git status` shows only intended files.
+- [x] Existing pages unchanged (R rows).
+- [x] README.md `## Geolocalization` updated to the real program; verify note removed.
