@@ -71,7 +71,7 @@ func run() error {
 
 	geocoder, err := groupie.NewGeocoder(config, cached)
 	if err != nil {
-		return fmt.Errorf("wrong config: %w", err)
+		return fmt.Errorf("create geocoder: %w", err)
 	}
 
 	keys := catalogue.FilterOptions().Locations

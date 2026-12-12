@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"groupie-tracker/internal/groupie"
 	"log"
 	"net/http"
 	"slices"
+
+	"groupie-tracker/internal/groupie"
 )
 
 // Locator turns a catalogue location key into coordinates. *groupie.Geocoder
@@ -77,7 +78,7 @@ func NewGeocodeHandler(locations LocationLister, locator Locator, logger *log.Lo
 
 		if err != nil {
 			http.Error(w, "Bad Gateway", http.StatusBadGateway)
-			logger.Printf("the locations are : %s the error is : %v", key, err)
+			logger.Printf("geocode %s: %v", key, err)
 			return
 		}
 		body, err := json.Marshal(geocodeResponse{
