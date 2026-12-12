@@ -117,6 +117,20 @@
     }
 
     /**
+     * hideLabelUnderPopup keeps a pin's hover label out of sight while the
+     * pin's popup is open: both sit just above the pin, and the label would
+     * peek out from behind the popup (step 16, Kostis). The label is made
+     * see-through (opacity 0) instead of closed, so it stays hidden even if
+     * the mouse leaves the pin and comes back while the popup is open. It
+     * gets Leaflet's default tooltip opacity, 0.9, back when the popup closes.
+     * @param {L.Marker} marker a pin with its popup and label already bound
+     */
+    function hideLabelUnderPopup(marker) {
+        marker.on("popupopen", () => marker.getTooltip().setOpacity(0));
+        marker.on("popupclose", () => marker.getTooltip().setOpacity(0.9));
+    }
+
+    /**
      * legendRow builds one legend row: a chip in the leg's colour, then
      * "<n>. <From> → <To>" (notes.md). Elements filled with textContent,
      * never an HTML string, so a place name from the API can never run as
@@ -307,6 +321,7 @@
                 const tip = document.createElement("span");
                 tip.textContent = label;
                 marker.bindTooltip(tip, { direction: "top" });
+                hideLabelUnderPopup(marker);
                 markers.set(key, marker);
                 places.set(key, place);
                 makeClickable(card, marker);
